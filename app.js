@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -883,7 +883,7 @@ async function loadReads() {
     const r = sn.exists() ? sn.data() : {}, L = readsLocal(), seen = Object.assign({}, r.seen || {});
     Object.keys(L.seen).forEach(id => {
       const a = seen[id] || {}, b = L.seen[id] || {}, m = { msg: Math.max(+a.msg || 0, +b.msg || 0) };
-      ['start', 'fb', 'acc', 'ready', 'joined'].forEach(k => { m[k] = !!(a[k] || b[k]); });
+      ['start', 'fb', 'acc', 'ready', 'joined', 'mail'].forEach(k => { m[k] = !!(a[k] || b[k]); });
       seen[id] = m;
     });
     const uni = (x, y) => Array.from(new Set((Array.isArray(x) ? x : []).concat(Array.isArray(y) ? y : []))).slice(-200);
