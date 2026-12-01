@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -324,7 +324,7 @@ function getSeen() { try { return JSON.parse(localStorage.getItem(seenKey()) || 
 function markSeen(id) {
   if (!S.swaps.get(id)) return;
   const all = getSeen(); const lm = S.lastMsg.get(id);
-  all[id] = { msg: Math.max(lm ? lm.at : 0, Date.now()), start: true, fb: true, acc: true, ready: true, joined: true };
+  all[id] = { msg: Math.max(lm ? lm.at : 0, Date.now()), start: true, fb: true, acc: true, ready: true, joined: true, mail: true };
   try { localStorage.setItem(seenKey(), JSON.stringify(all)); } catch (e) { /* senza memoria locale gli avvisi restano finché non cambia lo stato */ }
   scheduleReadsSave();
 }
@@ -335,6 +335,7 @@ function unreadInfo(s) {
   if (ms(s.start && s.start[o]) && !seen.start) out.push('Ha avviato il test');
   if (s.ready && s.ready[o] && !seen.ready && !ms(s.start && s.start[me])) out.push('Ti ha aggiunto ai tester');
   if (s.joined && s.joined[o] && !seen.joined && !ms(s.start && s.start[o])) out.push('È entrato nel gruppo');
+  if (s.mail && s.mail[o] && !seen.mail) out.push('Ha condiviso la sua email');
   if (s.fb && s.fb[o] && !seen.fb) out.push('Ha lasciato il feedback');
   if (s.a === me && s.status === 'active' && !seen.acc) out.push('Ha accettato lo scambio');
   return { labels: out, n: out.length + Math.max(0, nMsg - 1) };
@@ -823,7 +824,7 @@ function checkDaily(tries) {
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
 let digestDone = false, digestTimer = 0;
 const digestKey = () => 'ironblind-digest-' + me;
-const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'] };
+const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'] };
 function digestItems() {
   let shown = []; try { shown = JSON.parse(localStorage.getItem(digestKey()) || '[]'); } catch (e) { shown = []; }
   const items = [], keys = [];
@@ -1794,6 +1795,8 @@ document.addEventListener('click', async e => {
     else if (act === 'shareEmail') {
       if (!S.priv.email) { toast('Aggiungi la tua email nel profilo.'); return; }
       await setDoc(doc(db, 'swaps', id, 'emails', me), { email: S.priv.email, at: Date.now() }); toast('Email condivisa');
+      /* segnale sullo scambio: l'altro riceve la notifica «ha condiviso la sua email» (se le regole non sono ancora aggiornate, la condivisione funziona lo stesso) */
+      try { await updateDoc(doc(db, 'swaps', id), { ['mail.' + me]: true }); } catch (x) { /* nessuna notifica, l'email è comunque condivisa */ }
     } else if (act === 'askUse') {
       const o = s.a === me ? s.b : s.a;
       await deleteDoc(doc(db, 'swaps', id, 'checks', o)).catch(() => {});
@@ -1976,6 +1979,7 @@ function startData() {
         if (!ms(old.start && old.start[o]) && ms(s.start && s.start[o])) notify(nameOf(o) + ' ha avviato il test', id);
         if (!(old.ready && old.ready[o]) && s.ready && s.ready[o]) notify(nameOf(o) + ' ti ha aggiunto ai tester: ora puoi installare e avviare il test', id);
         if (!(old.joined && old.joined[o]) && s.joined && s.joined[o]) notify(nameOf(o) + ' è entrato nel gruppo Google della tua app', id);
+        if (!(old.mail && old.mail[o]) && s.mail && s.mail[o]) notify(nameOf(o) + ' ha condiviso la sua email', id);
         if (!(old.fb && old.fb[o]) && s.fb && s.fb[o]) notify(nameOf(o) + ' ha lasciato il feedback', id);
       });
     }
