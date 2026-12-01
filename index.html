@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IronBlind™ Test App</title>
 <meta name="theme-color" content="#000000">
+<script>try{var __t=localStorage.getItem('ironblind-theme');if(__t==='dark'||__t==='auto'||__t==='light')document.documentElement.setAttribute('data-theme',__t)}catch(e){}</script>
 <meta name="description" content="Scambia i test di 14 giorni per le tue app Android: tu testi la loro, loro testano la tua.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="IronBlind Test App">
@@ -32,6 +33,31 @@
   --f-body:"Instrument Sans","Segoe UI",system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
+/* Aspetto scelto in Impostazioni: data-theme="dark" sempre scuro, "auto" segue il telefono, altrimenti chiaro. */
+:root[data-theme="dark"]{
+  --bg:#0C120F; --surface:#151D18; --ink:#E8EFEA; --muted:#9FB0A6; --line:#2C3A32;
+  --accent:#7C93FF; --accent-ink:#0B1020; --ok:#4FD08A; --warn:#E3A650; --cell:#25322B; --bad:#FF8A80;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){
+  :root[data-theme="auto"]{
+    --bg:#0C120F; --surface:#151D18; --ink:#E8EFEA; --muted:#9FB0A6; --line:#2C3A32;
+    --accent:#7C93FF; --accent-ink:#0B1020; --ok:#4FD08A; --warn:#E3A650; --cell:#25322B; --bad:#FF8A80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"] .btn.warn{color:#2A0A08}
+@media (prefers-color-scheme: dark){:root[data-theme="auto"] .btn.warn{color:#2A0A08}}
+.modal-bg.sheetm{align-items:flex-end;padding:0}
+.sheetm .modal{max-width:none;border-radius:20px 20px 0 0;border-bottom:0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));gap:6px}
+.sheetm .modal::before{content:"";display:block;width:48px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 4px}
+.aspopt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;padding:8px 0}
+.aspopt:first-child{border-top:0}
+.aspopt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.aspopt .asi{width:42px;height:42px;border-radius:10px;background:var(--cell);display:grid;place-items:center;flex:none;font-size:20px}
+.aspopt .ast{flex:1;min-width:0}.aspopt .ast b{display:block;font-size:16px}.aspopt .ast small{color:var(--muted);font-size:13px}
+.aspopt .asc{width:28px;height:28px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center;color:transparent;font-weight:800}
+.aspopt[aria-checked="true"] .asc{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);margin:0;
   padding-block:14px 104px;
@@ -407,6 +433,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261127a"></script>
+<script type="module" src="./app.js?v=20261201a"></script>
 </body>
 </html>

@@ -293,6 +293,8 @@ const E = {
   "Apri l'app dallo scambio: il test di oggi ti dà +5 🌙.": "Open the app from the swap: today's test gives you +5 🌙.",
   'Vai ai miei scambi': 'Go to my swaps',
   'Più tardi': 'Later',
+  'Aspetto': 'Appearance', 'Dispositivo': 'Device', 'Chiaro': 'Light', 'Scuro': 'Dark',
+  'Segue il tema del telefono': "Follows your phone's theme", 'Sempre chiaro': 'Always light', 'Sempre scuro': 'Always dark',
   'Da condividere': 'To share', 'Regola:': 'Rule:', 'Tu': 'You',
   "se una delle due email manca, l'altra non si vede e il test non parte.": "if either email is missing, the other one stays hidden and the test cannot start.",
   'Le mie app in vetrina':'My showcased apps',

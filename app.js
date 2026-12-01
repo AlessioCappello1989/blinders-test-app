@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261127a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -681,6 +681,19 @@ function lang() {
 }
 setLangGetter(lang);
 startI18n();
+/* ---------- Aspetto: Dispositivo / Chiaro / Scuro (si ricorda su questo telefono) ---------- */
+const themeKey = 'ironblind-theme', THEME_NAME = { auto: 'Dispositivo', light: 'Chiaro', dark: 'Scuro' };
+function themePref() { try { const v = localStorage.getItem(themeKey); return v === 'dark' || v === 'auto' ? v : 'light'; } catch (e) { return 'light'; } }
+function applyTheme() { document.documentElement.setAttribute('data-theme', themePref()); }
+applyTheme();
+function themeBox() {
+  return '<section class="card"><button type="button" class="menuitem" data-act="themeOpen" aria-haspopup="dialog"><span class="row"><span aria-hidden="true">🎨</span><span><b>Aspetto</b><br><span class="small muted">' + THEME_NAME[themePref()] + '</span></span></span><span aria-hidden="true">›</span></button></section>';
+}
+function themeOpen() {
+  const p = themePref(), o = [['auto', '📱', 'Dispositivo', 'Segue il tema del telefono'], ['light', '☀️', 'Chiaro', 'Sempre chiaro'], ['dark', '🌙', 'Scuro', 'Sempre scuro']];
+  openModal('Aspetto', '<div role="radiogroup" aria-label="Aspetto">' + o.map(x => '<button type="button" class="aspopt" role="radio" aria-checked="' + (x[0] === p) + '" data-act="themeSet" data-v="' + x[0] + '"><span class="asi" aria-hidden="true">' + x[1] + '</span><span class="ast"><b>' + x[2] + '</b><small>' + x[3] + '</small></span><span class="asc" aria-hidden="true">✓</span></button>').join('') + '</div>');
+  const bg = $('#about'); if (bg) { bg.classList.add('sheetm'); applyDom(bg); }
+}
 function langBox() {
   const p = langPref(), cur = lang() === 'it' ? 'italiano' : 'English';
   return '<section class="card"><h3>🌍 Lingua / Language</h3><p class="small muted">La lingua dell\'app e dei messaggi segue quella del telefono: italiano se è in italiano, altrimenti inglese. Ora: ' + cur + '.</p>'
@@ -1073,7 +1086,7 @@ function openPendingSwap() {
 
 function settingsView() {
   return '<section class="card"><h3>⚙️ Impostazioni</h3><p class="small muted">Notifiche, lingua, informazioni sull\'app e account.</p></section>'
-    + notifBox() + remBox() + langBox() + aboutBox()
+    + notifBox() + remBox() + themeBox() + langBox() + aboutBox()
     + '<section class="card"><h3>Seguici</h3><div class="row"><a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/ironblind_test_app">Instagram</a><a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/share/18xtgUa4cQ/">Facebook</a><a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="https://x.com/Ironblind89">X</a></div></section>'
     + adminBox() + deleteBox()
     + '<section class="card"><button type="button" class="btn ghost" data-act="logout">Esci</button></section>';
@@ -1574,6 +1587,8 @@ document.addEventListener('click', async e => {
     if (act === 'aboutOpen') { openAbout(); return; }
     if (act === 'installOpen') { openInstall(); return; }
     if (act === 'aboutClose') { closeAbout(); return; }
+    if (act === 'themeOpen') { themeOpen(); return; }
+    if (act === 'themeSet') { const v = b.dataset.v; try { localStorage.setItem(themeKey, v === 'dark' || v === 'auto' ? v : 'light'); } catch (x) { /* il tema resta solo per questa visita */ } applyTheme(); closeAbout(); render(true); return; }
     if (act === 'dailyGo') { closeAbout(); S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = 'todo'; try { localStorage.setItem(TF_KEY, 'todo'); } catch (x) { /* il filtro resta solo per questa visita */ } render(true); window.scrollTo(0, 0); return; }
     if (act === 'logout') { await signOut(auth); return; }
     if (act === 'delOpen') { S.delOpen = true; render(true); return; }
