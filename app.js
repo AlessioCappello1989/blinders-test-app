@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202d';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202e';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -599,7 +599,7 @@ function appFields(k, ap, title, bonus) {
   const sName = '' + plat + '<label for="f-app-' + k + '">Nome dell\'app<input id="f-app-' + k + '" maxlength="50"' + dis + ' value="' + esc(ap.name || '') + '"><span class="field-note" id="c-f-app-' + k + '">' + (ap.name || '').length + '/50</span></label>';
   const sIco = '' + '<div class="lab-ic"><span class="lab-t">Icona dell\'app</span><div class="icrow">' + icoPv(k, ap) + '<div class="icbtns"><label class="btn ghost sm" for="f-ico-' + k + '">Scegli immagine</label><button type="button" class="btn ghost sm" id="ico-rm-' + k + '" data-act="icoRm" data-k="' + k + '"' + (icoVal(k, ap) ? '' : ' hidden') + '>Rimuovi</button></div></div><input type="file" id="f-ico-' + k + '" class="ico-in" accept="image/png,image/jpeg,image/webp"><span class="field-note" id="ico-n-' + k + '">PNG, JPG o WebP. Meglio un quadrato, come l\'icona che hai su Play Store. Viene ridotta e compressa sul tuo telefono.</span></div>';
   const sCat = '' + '<label for="f-cat-' + k + '">Categoria<select id="f-cat-' + k + '"' + dis + '>' + opts + '</select></label>';
-  const sLink = '' + '<label for="f-link-' + k + '">Link di adesione al test<span class="req" id="f-reqlk-' + k + '" aria-hidden="true"' + (ap.acc === 'group' ? '' : ' hidden') + '> *</span><input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="https://play.google.com/apps/testing/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label>';
+  const sLink = '' + '<label for="f-link-' + k + '">Link di adesione al test<span class="req" id="f-reqlk-' + k + '" aria-hidden="true"> *</span><input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="https://play.google.com/apps/testing/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label>';
   const sAcc = '' + '<label for="f-acc-' + k + '">Come accederanno i tester alla tua app?<select id="f-acc-' + k + '"' + dis + '><option value="">Lista email</option><option value="group"' + (ap.acc === 'group' ? ' selected' : '') + '>Gruppo Google</option></select><span class="field-note">Lista email: aggiungi le email dei tester in Play Console. Gruppo Google: colleghi il gruppo una volta sola e i tester entrano da soli.</span></label>';
   const sGrp = '' + '<div id="f-grpw-' + k + '"' + (ap.acc === 'group' ? '' : ' hidden') + '><div class="banner">Con il Gruppo Google servono <b>entrambi i link</b>: il link di adesione al test (per installare l\'app) e il link del gruppo (per entrare tra i tester). Se ne manca uno, il tester non può completare l\'adesione.</div><label for="f-grp-' + k + '">Link del gruppo Google<span class="req" aria-hidden="true"> *</span><input id="f-grp-' + k + '" type="url" inputmode="url" maxlength="300"' + dis + ' value="' + esc(groupFor(k)) + '" placeholder="https://groups.google.com/g/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te. Se il gruppo richiede approvazione, accetta le richieste da Google Gruppi.</span></label></div>';
   const sWant = '' + '<label for="f-want-' + k + '">Tester che ti servono<select id="f-want-' + k + '">' + wopts + '</select><span class="field-note">Vedrai e potrai scambiare solo con chi è di quel paese e accetta il tuo.</span></label>';
@@ -1601,7 +1601,13 @@ document.addEventListener('click', async e => {
       S.noRender = true; /* cambiare passo non deve ridisegnare la pagina: si perderebbero i campi scritti */
       const k = b.dataset.k, n = +b.dataset.s, bg = b.closest('.asbg'); if (!bg) return;
       if (n > 1 && !($('#f-app-' + k).value || '').trim()) { toast('Scrivi il nome dell\'app.'); return; }
-      if (n === 3) { const ac = $('#f-acc-' + k); if (ac && !ac.disabled && ac.value === 'group' && (!($('#f-link-' + k).value || '').trim() || !($('#f-grp-' + k).value || '').trim())) { toast('Con il Gruppo Google servono entrambi i link: adesione al test e gruppo.'); return; } }
+      if (n === 3) {
+        const ac = $('#f-acc-' + k), lkEl = $('#f-link-' + k);
+        if (ac && !ac.disabled) {
+          if (!(lkEl.value || '').trim()) { toast(ac.value === 'group' ? 'Con il Gruppo Google servono entrambi i link: adesione al test e gruppo.' : 'Inserisci il link di adesione al test.'); return; }
+          if (ac.value === 'group' && !($('#f-grp-' + k).value || '').trim()) { toast('Con il Gruppo Google servono entrambi i link: adesione al test e gruppo.'); return; }
+        }
+      }
       S.sheet = { k, step: n };
       bg.querySelectorAll('[data-st]').forEach(x => { x.hidden = +x.dataset.st !== n; });
       bg.querySelectorAll('.steps i').forEach((x, i) => x.classList.toggle('on', i + 1 <= n));
@@ -1909,7 +1915,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); }
   const c = e.target.id && $('#c-' + e.target.id); if (c) c.textContent = e.target.value.length + '/' + e.target.maxLength;
 });
-document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)), q = $('#f-reqlk-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; if (q) q.hidden = t.value !== 'group'; } });
+document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -1940,6 +1946,7 @@ document.addEventListener('submit', async e => {
     const old = S.users.get(me) || {};
     const ks = ['main'].concat(slotsShown(old));
     if (S.sheet && ks.includes(S.sheet.k)) { const nm0 = $('#f-app-' + S.sheet.k); if (nm0 && !nm0.disabled && !nm0.value.trim()) { toast('Scrivi il nome dell\'app.'); return; } }
+    if (S.sheet && ks.includes(S.sheet.k)) { const lk0 = $('#f-link-' + S.sheet.k); if (lk0 && !lk0.disabled && !lk0.value.trim()) { toast('Inserisci il link di adesione al test.'); return; } }
     for (const k of ks) { const l = ($('#f-link-' + k).value || '').trim(); if (l && !/^https:\/\//i.test(l)) { toast('Il link deve iniziare con https://'); return; } }
     for (const k of ks) {
       const ac = $('#f-acc-' + k); if (!ac || ac.value !== 'group') continue; const g = ($('#f-grp-' + k).value || '').trim(), nm = ($('#f-app-' + k).value || '').trim();
