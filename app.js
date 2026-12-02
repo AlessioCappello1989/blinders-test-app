@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202e';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202g';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -551,6 +551,14 @@ function fbList(uid) {
   if (!a.length) return '<p class="muted small">Nessun feedback ricevuto.</p>';
   return a.map(f => '<div class="fbitem"><div class="row between"><b>' + esc(nameOf(f.from)) + '</b><span class="small muted mono">' + fmtD(f.at || Date.now()) + '</span></div><span class="st ' + rcls(f.stars) + '" aria-label="' + f.stars + ' stelle su 5">' + stars(f.stars) + '</span>' + (f.text ? '<p class="desc">' + esc(f.text) + '</p>' : '') + '</div>').join('');
 }
+/* Feedback ricevuti: riga compatta con titolo, ★ media · conteggio e freccia; l'elenco si apre e si chiude. */
+function fbBlock(uid) {
+  const a = []; S.fb.forEach(f => { if (f.to === uid) a.push(f); });
+  if (!a.length) return '<section class="card"><h3>Feedback ricevuti</h3>' + fbList(uid) + '</section>';
+  const avg = a.reduce((s, f) => s + (+f.stars || 0), 0) / a.length, open = !!S.fbOpen;
+  return '<section class="card fbblock"><button type="button" class="fbhd" data-act="fbToggle" aria-expanded="' + open + '" aria-controls="fbls"><span class="fbt">Feedback ricevuti</span><span class="fbbadge"><span class="fbs" aria-hidden="true">★</span> ' + avg.toFixed(1) + ' · ' + a.length + '</span><span class="fbarr" aria-hidden="true">▾</span></button>'
+    + '<div id="fbls"' + (open ? '' : ' hidden') + '>' + fbList(uid) + '</div></section>';
+}
 function statBlock(uid, a, multi) {
   const st = stats(uid, a);
   /* Tester esterni dichiarati: contano come completati quando sono passati 14 giorni dalla data di inizio, prima sono "in corso". */
@@ -657,7 +665,7 @@ function profileView(uid, edit) {
     return '<button class="btn ghost sm back" data-act="back">← Indietro</button>'
       + '<div class="card"><div class="row">' + av(uid) + '<div><h2>' + esc(nameOf(uid)) + '</h2><span class="chip">' + esc(u.country || 'Paese n.d.') + '</span></div></div>' + (u.bio ? '<p class="desc">' + esc(u.bio) + '</p>' : '') + '</div>'
       + list.map(a => '<div class="card"><span class="small muted mono">APP DA TESTARE</span><div class="aprow">' + appIc(a) + '<h3 class="appname">' + esc(a.name) + '</h3></div><div class="row"><span class="chip">' + esc(a.cat || 'Altro') + '</span><span class="chip">Cerca: ' + esc(a.want || 'tutti i paesi') + '</span></div>' + (a.desc ? '<p class="desc">' + esc(a.desc) + '</p>' : '') + '</div>').join('')
-      + (list.length ? list.map(a => statBlock(uid, a, list.length > 1)).join('') : statBlock(uid)) + '<section class="card"><h3>Feedback ricevuti</h3>' + fbList(uid) + '</section>';
+      + (list.length ? list.map(a => statBlock(uid, a, list.length > 1)).join('') : statBlock(uid)) + fbBlock(uid);
   }
   const copts = (u.country ? '' : '<option value="">Scegli il tuo paese</option>') + COUNTRIES.map(c => '<option value="' + c + '"' + (u.country === c ? ' selected' : '') + '>' + c + '</option>').join('');
   const bonus = creditsTotal(u); const shown = slotsShown(u);
@@ -683,7 +691,7 @@ function profileView(uid, edit) {
     + shown.map((k, i) => appFields(k, (u.extra && u.extra[k]) || {}, '🧩 Slot App Extra #' + (i + 1), bonus)).join('')
     + '</form>'
     + keptCard()
-    + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + '<section class="card"><h3>Feedback ricevuti</h3>' + fbList(uid) + '</section>' + (isAdminUser() ? '' : '');
+    + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + fbBlock(uid);
 }
 
 /* ---------- Chi siamo & guida ---------- */
@@ -1595,6 +1603,7 @@ document.addEventListener('click', async e => {
     if (act === 'login') { try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (x) { if (x.code !== 'auth/popup-closed-by-user' && x.code !== 'auth/cancelled-popup-request') toast(x.code === 'auth/unauthorized-domain' ? 'Dominio non autorizzato: aggiungilo in Firebase > Authentication > Impostazioni.' : 'Accesso non riuscito. Riprova.'); } return; }
     if (act === 'pickFile') { const f = document.getElementById(b.dataset.k); if (f) f.click(); return; }
     if (act === 'slotOpen') { openSlot(); return; }
+    if (act === 'fbToggle') { S.fbOpen = !S.fbOpen; const l = $('#fbls'); if (l) { l.hidden = !S.fbOpen; b.setAttribute('aria-expanded', S.fbOpen); } S.noRender = true; return; }
     if (act === 'sheetOpen') { S.sheet = { k: b.dataset.k, step: 1 }; S.confirmC = S.confirmK = null; render(true); const bg = view.querySelector('.asbg:not([hidden])'); if (bg) bg.scrollTop = 0; return; }
     if (act === 'sheetClose') { S.sheet = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }
     if (act === 'sheetGo') {
