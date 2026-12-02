@@ -282,6 +282,12 @@ img{max-width:100%}
 .confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:cf 2.6s linear infinite}
 @keyframes cf{to{transform:translateY(105vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){.ms-row{animation:none;opacity:1;transform:none}}
+.gp-badge{display:inline-flex;align-items:center;gap:10px;background:#000;color:#fff;border:1px solid #8a8a8a;border-radius:10px;padding:0 16px 0 12px;height:54px;text-decoration:none}
+.gp-badge[hidden]{display:none}
+.gp-badge svg{flex:none}
+.gp-t{display:flex;flex-direction:column;line-height:1.1;text-align:left}
+.gp-t small{font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:500}
+.gp-t b{font-size:19px;font-weight:600}
 .ph-badge{display:inline-block;line-height:0}.ph-badge img{width:250px;height:54px;max-width:100%}
 .foot-links a:hover,.linkbtn:hover{color:var(--accent);text-decoration:underline}
 
@@ -450,6 +456,8 @@ label.check{flex-direction:row;align-items:center;gap:10px}label.check input{wid
       <a href="https://www.facebook.com/share/18xtgUa4cQ/" target="_blank" rel="noopener noreferrer" aria-label="IronBlind su Facebook" title="Facebook"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a>
       <a href="https://x.com/Ironblind89" target="_blank" rel="noopener noreferrer" aria-label="IronBlind su X" title="X"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
     </div>
+    <a class="gp-badge" id="gpBadge" href="https://play.google.com/store/apps/details?id=it.ironblind.twa" target="_blank" rel="noopener noreferrer" aria-label="Scarica IronBlind su Google Play"><svg width="28" height="30" viewBox="0 0 28 30" aria-hidden="true"><path d="M2 1.5 17 15 2 28.5c-.6-.3-1-.9-1-1.7V3.2c0-.8.4-1.4 1-1.7z" fill="#00C3FF"/><path d="M21.5 10.5 17 15l4.5 4.5 5-2.8c1.4-.8 1.4-2.6 0-3.4l-5-2.8z" fill="#FFD400"/><path d="M2 1.5c.5-.3 1.2-.3 1.8.1L21.5 10.5 17 15 2 1.5z" fill="#00F076"/><path d="M2 28.5c.5.3 1.2.3 1.8-.1L21.5 19.5 17 15 2 28.5z" fill="#FF3A44"/></svg><span class="gp-t"><small>Disponibile su</small><b>Google Play</b></span></a>
+    <script>try{var _t=document.referrer.indexOf('android-app://')===0;if(_t)sessionStorage.setItem('ib-twa','1');if(_t||sessionStorage.getItem('ib-twa')==='1')document.getElementById('gpBadge').hidden=true}catch(e){}</script>
     <a class="ph-badge" href="https://www.producthunt.com/products/ironblind?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-ironblind" target="_blank" rel="noopener noreferrer"><img alt="Ironblind - Find Google Play closed testers &amp; trade app testing for free | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1298177&amp;theme=dark&amp;t=1793467707637"></a>
     <p class="foot-copy">© 2026 IronBlind™. Il logo, il robottino e il ragazzo con la sciarpa sono personaggi e marchi di IronBlind™. Tutti i diritti riservati.</p>
   </footer>
@@ -467,6 +475,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261202i"></script>
+<script type="module" src="./app.js?v=20261202j"></script>
 </body>
 </html>
