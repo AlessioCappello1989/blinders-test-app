@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1598,6 +1598,7 @@ document.addEventListener('click', async e => {
     if (act === 'sheetOpen') { S.sheet = { k: b.dataset.k, step: 1 }; S.confirmC = S.confirmK = null; render(true); const bg = view.querySelector('.asbg:not([hidden])'); if (bg) bg.scrollTop = 0; return; }
     if (act === 'sheetClose') { S.sheet = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }
     if (act === 'sheetGo') {
+      S.noRender = true; /* cambiare passo non deve ridisegnare la pagina: si perderebbero i campi scritti */
       const k = b.dataset.k, n = +b.dataset.s, bg = b.closest('.asbg'); if (!bg) return;
       if (n > 1 && !($('#f-app-' + k).value || '').trim()) { toast('Scrivi il nome dell\'app.'); return; }
       S.sheet = { k, step: n };
@@ -1881,7 +1882,7 @@ document.addEventListener('click', async e => {
       if (s.fb && s.fb[o]) await dropProofs(id, s.a, s.b);
     }
   } catch (err) { toastErr(err); }
-  finally { busy = false; if (me) render(true); }
+  finally { busy = false; const nr = S.noRender; S.noRender = false; if (me && !nr) render(true); }
 });
 document.addEventListener('change', async e => {
   const t = e.target; if (!t || !t.id || t.id.indexOf('f-ico-') !== 0) return;
