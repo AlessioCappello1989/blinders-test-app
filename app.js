@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202g';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202h';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -675,13 +675,13 @@ function profileView(uid, edit) {
   return (!S.users.get(me) ? '<div class="banner">Completa il profilo e pubblica la tua app per poter proporre scambi.</div>' : '')
     + moonCard(u)
     + inviteBox(false)
-    + '<form id="pf" class="card" autocomplete="off"><h2>Il tuo profilo</h2>'
+    + '<form id="pf" class="pfform" autocomplete="off"><section class="card"><h2>Il tuo profilo</h2>'
     + '<label for="f-nick">Nome visibile<input id="f-nick" maxlength="30" value="' + esc(u.nick || '') + '" placeholder="Come ti chiamano gli altri"></label>'
     + '<label for="f-bio">Chi sei<textarea id="f-bio" maxlength="200" placeholder="Una riga su di te">' + esc(u.bio || '') + '</textarea><span class="field-note" id="c-f-bio">' + (u.bio || '').length + '/200</span></label>'
     + '<label for="f-email">Email dell\'account Google per i test<input id="f-email" type="email" inputmode="email" value="' + esc(S.priv.email || '') + '" placeholder="nome@gmail.com"><span class="field-note">Resta privata. Viene condivisa solo dentro uno scambio e solo se condividi anche tu.</span></label>'
     + '<label for="f-country">Il tuo paese<select id="f-country">' + copts + '</select><span class="field-note">Serve per far combaciare le richieste di tester. Lo scrivi tu, non viene verificato.</span></label>'
     + '<div><button class="btn primary" type="submit">Salva profilo</button></div>'
-    + '<h2>Le mie app</h2><div class="row between"><span class="small muted">Android</span><span class="mono" id="appcnt">' + ((ap.name ? 1 : 0) + extraCount(u)) + ' / ' + (1 + MAX_EXTRA) + ' app</span></div>'
+    + '</section><section class="card appscard"><div class="band"><h2><span aria-hidden="true">📱</span><span>Le mie app</span></h2><span class="fbbadge" id="appcnt">' + ((ap.name ? 1 : 0) + extraCount(u)) + ' / ' + (1 + MAX_EXTRA) + ' app</span></div><span class="small muted">Android · gli slot extra si sbloccano con le Lune</span>'
     + (ap.name ? appRow('main', ap, bonus) : '') + shown.filter(k => hasExtra(u, k)).map(k => appRow(k, u.extra[k], bonus)).join('')
     + (!ap.name && !shown.some(k => hasExtra(u, k)) ? '<p class="small muted">Non hai ancora aggiunto nessuna app.</p>' : '')
     + (target ? '<button type="button" class="btn primary" data-act="sheetOpen" data-k="' + target + '">+ Aggiungi app</button>'
@@ -689,7 +689,7 @@ function profileView(uid, edit) {
         : '<button type="button" class="btn primary" disabled>+ Aggiungi app</button><p class="small muted">Hai raggiunto il limite di ' + (1 + MAX_EXTRA) + ' app. Libera uno slot per inserirne un\'altra.</p>'))
     + appFields('main', ap, '📱 La tua app', bonus)
     + shown.map((k, i) => appFields(k, (u.extra && u.extra[k]) || {}, '🧩 Slot App Extra #' + (i + 1), bonus)).join('')
-    + '</form>'
+    + '</section></form>'
     + keptCard()
     + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + fbBlock(uid);
 }
