@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202h';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202i';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -620,6 +620,18 @@ function appFields(k, ap, title, bonus) {
   const s3 = stp(3, pubBox(k, ap) + '<div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
   return '<div class="asbg"' + (open ? '' : ' hidden') + ' data-k="' + k + '"><div class="slot assheet' + (k === 'main' ? ' main' : '') + '" role="dialog" aria-label="' + ttl + '">' + hd + s1 + s2 + s3 + '</div></div>';
 }
+/* Caselle degli slot: Principale + 3 extra (in uso / liberi / da sbloccare con le Lune). */
+function slotGrid(u, ap, unl, canUnlock) {
+  const E = extraCount(u), fr = Math.max(0, unl - E), lk = MAX_EXTRA - unl;
+  let h = '<div class="slots" role="list" aria-label="I tuoi slot"><div class="sl ' + (ap.name ? 'use' : 'free') + '" role="listitem"><span class="i" aria-hidden="true">📱</span><b>Principale</b><span>' + (ap.name ? 'in uso' : 'libero') + '</span></div>';
+  for (let i = 1; i <= MAX_EXTRA; i++) {
+    if (i <= E) h += '<div class="sl use" role="listitem"><span class="i" aria-hidden="true">🧩</span><b>Extra ' + i + '</b><span>in uso</span></div>';
+    else if (i <= unl) h += '<div class="sl free" role="listitem"><span class="i" aria-hidden="true">➕</span><b>Extra ' + i + '</b><span>libero</span></div>';
+    else h += canUnlock ? '<button type="button" class="sl lock" role="listitem" data-act="slotOpen"><span class="i" aria-hidden="true">🔒</span><b>Extra ' + i + '</b><span>' + MOON_COST + ' 🌙</span></button>'
+      : '<div class="sl lock" role="listitem"><span class="i" aria-hidden="true">🔒</span><b>Extra ' + i + '</b><span>' + MOON_COST + ' 🌙</span></div>';
+  }
+  return h + '</div><p class="small muted slnote">Principale + ' + unl + ' extra sbloccat' + (unl === 1 ? 'o' : 'i') + (fr ? ' · ' + fr + ' liber' + (fr === 1 ? 'o' : 'i') : '') + (lk ? ' · ' + lk + ' da sbloccare' : ' · tutti sbloccati') + '</p>';
+}
 /* Riga dell'elenco "Le mie app" nel Profilo. */
 function appRow(k, ap, bonus) {
   const n = openCount(k), lock = n > 0;
@@ -672,6 +684,7 @@ function profileView(uid, edit) {
   const mineList = appsOf(uid);
   const target = !ap.name ? 'main' : (shown.find(k => !hasExtra(u, k)) || '');
   const canUnlock = !target && !!S.users.get(me) && extraCount(u) < MAX_EXTRA;
+  const unl = Math.min(MAX_EXTRA, Math.max(creditsTotal(u), extraCount(u)));
   return (!S.users.get(me) ? '<div class="banner">Completa il profilo e pubblica la tua app per poter proporre scambi.</div>' : '')
     + moonCard(u)
     + inviteBox(false)
@@ -681,7 +694,7 @@ function profileView(uid, edit) {
     + '<label for="f-email">Email dell\'account Google per i test<input id="f-email" type="email" inputmode="email" value="' + esc(S.priv.email || '') + '" placeholder="nome@gmail.com"><span class="field-note">Resta privata. Viene condivisa solo dentro uno scambio e solo se condividi anche tu.</span></label>'
     + '<label for="f-country">Il tuo paese<select id="f-country">' + copts + '</select><span class="field-note">Serve per far combaciare le richieste di tester. Lo scrivi tu, non viene verificato.</span></label>'
     + '<div><button class="btn primary" type="submit">Salva profilo</button></div>'
-    + '</section><section class="card appscard"><div class="band"><h2><span aria-hidden="true">📱</span><span>Le mie app</span></h2><span class="fbbadge" id="appcnt">' + ((ap.name ? 1 : 0) + extraCount(u)) + ' / ' + (1 + MAX_EXTRA) + ' app</span></div><span class="small muted">Android · gli slot extra si sbloccano con le Lune</span>'
+    + '</section><section class="card appscard"><div class="band"><h2><span aria-hidden="true">📱</span><span>Le mie app</span></h2><span class="fbbadge" id="appcnt">' + ((ap.name ? 1 : 0) + extraCount(u)) + ' / ' + (1 + unl) + ' slot</span></div>' + slotGrid(u, ap, unl, canUnlock) + '<span class="small muted">Android</span>'
     + (ap.name ? appRow('main', ap, bonus) : '') + shown.filter(k => hasExtra(u, k)).map(k => appRow(k, u.extra[k], bonus)).join('')
     + (!ap.name && !shown.some(k => hasExtra(u, k)) ? '<p class="small muted">Non hai ancora aggiunto nessuna app.</p>' : '')
     + (target ? '<button type="button" class="btn primary" data-act="sheetOpen" data-k="' + target + '">+ Aggiungi app</button>'
