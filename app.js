@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261201c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -591,15 +591,33 @@ function appFields(k, ap, title, bonus) {
     ? '<div class="box"><p class="small"><b>Svuotare questo slot?</b> Nome, link, descrizione e tester esterni dell\'app vengono cancellati e l\'app non compare più nei contatori. Lo slot resta tuo. Gli scambi già completati e i feedback restano.</p>' + keepNote(ap) + '<div class="row"><button type="button" class="btn primary sm" data-act="clearApp" data-k="' + k + '">Sì, svuota</button><button type="button" class="btn ghost sm" data-act="noClear">Annulla</button></div></div>'
     : '<div><button type="button" class="btn ghost sm" data-act="askClear" data-k="' + k + '">Svuota i campi dello slot</button></div>';
   const rwb = ap.name ? '<div class="rwrow"><span class="small">🌙 <span>Ricompensa per tester:</span> <b>' + (rwReward(ap) ? rwReward(ap) + ' 🌙' : '—') + '</b></span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + k + '"><span>Gestione Budget</span></button></div>' : '';
-  return '<div class="slot' + (k === 'main' ? ' main' : '') + '"><div class="row between"><h3>' + title + '</h3>' + pill + '</div>' + note + rwb
-    + '<label for="f-app-' + k + '">Nome dell\'app<input id="f-app-' + k + '" maxlength="50"' + dis + ' value="' + esc(ap.name || '') + '"><span class="field-note" id="c-f-app-' + k + '">' + (ap.name || '').length + '/50</span></label>'
-    + '<div class="lab-ic"><span class="lab-t">Icona dell\'app</span><div class="icrow">' + icoPv(k, ap) + '<div class="icbtns"><label class="btn ghost sm" for="f-ico-' + k + '">Scegli immagine</label><button type="button" class="btn ghost sm" id="ico-rm-' + k + '" data-act="icoRm" data-k="' + k + '"' + (icoVal(k, ap) ? '' : ' hidden') + '>Rimuovi</button></div></div><input type="file" id="f-ico-' + k + '" class="ico-in" accept="image/png,image/jpeg,image/webp"><span class="field-note" id="ico-n-' + k + '">PNG, JPG o WebP. Meglio un quadrato, come l\'icona che hai su Play Store. Viene ridotta e compressa sul tuo telefono.</span></div>'
-    + '<div class="grid2"><label for="f-cat-' + k + '">Categoria<select id="f-cat-' + k + '"' + dis + '>' + opts + '</select></label>'
-    + '<label for="f-link-' + k + '">Link di adesione al test<input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="https://play.google.com/apps/testing/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label></div>'
-    + '<label for="f-acc-' + k + '">Come accederanno i tester alla tua app?<select id="f-acc-' + k + '"' + dis + '><option value="">Lista email</option><option value="group"' + (ap.acc === 'group' ? ' selected' : '') + '>Gruppo Google</option></select><span class="field-note">Lista email: aggiungi le email dei tester in Play Console. Gruppo Google: colleghi il gruppo una volta sola e i tester entrano da soli.</span></label>'
-    + '<div id="f-grpw-' + k + '"' + (ap.acc === 'group' ? '' : ' hidden') + '><label for="f-grp-' + k + '">Link del gruppo Google<input id="f-grp-' + k + '" type="url" inputmode="url" maxlength="300"' + dis + ' value="' + esc(groupFor(k)) + '" placeholder="https://groups.google.com/g/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te. Se il gruppo richiede approvazione, accetta le richieste da Google Gruppi.</span></label></div>'
-    + '<label for="f-want-' + k + '">Tester che ti servono<select id="f-want-' + k + '">' + wopts + '</select><span class="field-note">Vedrai e potrai scambiare solo con chi è di quel paese e accetta il tuo.</span></label>'
-    + '<label for="f-desc-' + k + '">Cosa deve provare il tester<textarea id="f-desc-' + k + '" maxlength="500"' + dis + ' placeholder="Cosa fa l\'app e cosa vorresti che controllasse">' + esc(ap.desc || '') + '</textarea><span class="field-note" id="c-f-desc-' + k + '">' + (ap.desc || '').length + '/500</span></label>' + pubBox(k, ap) + clr + conclude + '</div>';
+  const open = !!(S.sheet && S.sheet.k === k), st = open ? (S.sheet.step || 1) : 1, STT = ['App', 'Test e tester', 'Pubblicazione'];
+  const stp = (n, body) => '<div data-st="' + n + '"' + (st === n ? '' : ' hidden') + '>' + body + '</div>';
+  const go = (n, t, c) => '<button type="button" class="btn ' + c + '" data-act="sheetGo" data-k="' + k + '" data-s="' + n + '">' + t + '</button>';
+  const bar = '<div class="steps" aria-hidden="true">' + [1, 2, 3].map(n => '<i' + (n <= st ? ' class="on"' : '') + '></i>').join('') + '</div>';
+  const plat = '<div><span class="lab-t">Piattaforma</span><div class="plat"><button type="button" class="plb" aria-pressed="true"><span>🤖 Android</span><small>Google Play</small></button><button type="button" class="plb" disabled aria-disabled="true"><span>🍎 iOS</span><small>In arrivo</small></button></div></div>';
+  const sName = '' + plat + '<label for="f-app-' + k + '">Nome dell\'app<input id="f-app-' + k + '" maxlength="50"' + dis + ' value="' + esc(ap.name || '') + '"><span class="field-note" id="c-f-app-' + k + '">' + (ap.name || '').length + '/50</span></label>';
+  const sIco = '' + '<div class="lab-ic"><span class="lab-t">Icona dell\'app</span><div class="icrow">' + icoPv(k, ap) + '<div class="icbtns"><label class="btn ghost sm" for="f-ico-' + k + '">Scegli immagine</label><button type="button" class="btn ghost sm" id="ico-rm-' + k + '" data-act="icoRm" data-k="' + k + '"' + (icoVal(k, ap) ? '' : ' hidden') + '>Rimuovi</button></div></div><input type="file" id="f-ico-' + k + '" class="ico-in" accept="image/png,image/jpeg,image/webp"><span class="field-note" id="ico-n-' + k + '">PNG, JPG o WebP. Meglio un quadrato, come l\'icona che hai su Play Store. Viene ridotta e compressa sul tuo telefono.</span></div>';
+  const sCat = '' + '<label for="f-cat-' + k + '">Categoria<select id="f-cat-' + k + '"' + dis + '>' + opts + '</select></label>';
+  const sLink = '' + '<label for="f-link-' + k + '">Link di adesione al test<input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="https://play.google.com/apps/testing/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label>';
+  const sAcc = '' + '<label for="f-acc-' + k + '">Come accederanno i tester alla tua app?<select id="f-acc-' + k + '"' + dis + '><option value="">Lista email</option><option value="group"' + (ap.acc === 'group' ? ' selected' : '') + '>Gruppo Google</option></select><span class="field-note">Lista email: aggiungi le email dei tester in Play Console. Gruppo Google: colleghi il gruppo una volta sola e i tester entrano da soli.</span></label>';
+  const sGrp = '' + '<div id="f-grpw-' + k + '"' + (ap.acc === 'group' ? '' : ' hidden') + '><label for="f-grp-' + k + '">Link del gruppo Google<input id="f-grp-' + k + '" type="url" inputmode="url" maxlength="300"' + dis + ' value="' + esc(groupFor(k)) + '" placeholder="https://groups.google.com/g/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te. Se il gruppo richiede approvazione, accetta le richieste da Google Gruppi.</span></label></div>';
+  const sWant = '' + '<label for="f-want-' + k + '">Tester che ti servono<select id="f-want-' + k + '">' + wopts + '</select><span class="field-note">Vedrai e potrai scambiare solo con chi è di quel paese e accetta il tuo.</span></label>';
+  const sDesc = '' + '<label for="f-desc-' + k + '">Cosa deve provare il tester<textarea id="f-desc-' + k + '" maxlength="500"' + dis + ' placeholder="Cosa fa l\'app e cosa vorresti che controllasse">' + esc(ap.desc || '') + '</textarea><span class="field-note" id="c-f-desc-' + k + '">' + (ap.desc || '').length + '/500</span></label>';
+  const ttl = ap.name ? 'Modifica app' : 'Aggiungi un\'app';
+  const hd = '<div class="row between"><div><h3>' + ttl + '</h3><span class="small muted sub">Passo ' + st + ' di 3 · ' + STT[st - 1] + '</span></div><button type="button" class="btn ghost sm" data-act="sheetClose" aria-label="Chiudi">✕</button></div>' + bar
+    + '<div class="row small muted"><span>' + title + '</span>' + pill + '</div>' + note;
+  const s1 = stp(1, sName + sIco + sCat + sWant + sDesc + '<div class="row">' + go(2, 'Avanti', 'primary') + '<button type="button" class="btn ghost" data-act="sheetClose">Annulla</button></div>');
+  const s2 = stp(2, sLink + sAcc + sGrp + extBox(k, ap) + '<div class="row">' + go(3, 'Avanti', 'primary') + go(1, 'Indietro', 'ghost') + '</div>');
+  const s3 = stp(3, pubBox(k, ap) + '<div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
+  return '<div class="asbg"' + (open ? '' : ' hidden') + ' data-k="' + k + '"><div class="slot assheet' + (k === 'main' ? ' main' : '') + '" role="dialog" aria-label="' + ttl + '">' + hd + s1 + s2 + s3 + '</div></div>';
+}
+/* Riga dell'elenco "Le mie app" nel Profilo. */
+function appRow(k, ap, bonus) {
+  const n = openCount(k), lock = n > 0;
+  const rwb = '<div class="rwrow"><span class="small">🌙 <span>Ricompensa per tester:</span> <b>' + (rwReward(ap) ? rwReward(ap) + ' 🌙' : '—') + '</b></span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + k + '"><span>Gestione Budget</span></button></div>';
+  return '<div class="box approw"><div class="aprow">' + appIc(ap) + '<div style="min-width:0"><b>' + esc(ap.name) + '</b><div class="small muted">' + esc(ap.cat || 'Altro') + (k === 'main' ? ' · Principale' : '') + '</div><div class="row"><span class="pill ok">🤖 Android</span>' + (lock ? '<span class="pill warn">Bloccata · ' + n + (n === 1 ? ' scambio' : ' scambi') + '</span>' : '') + (ap.pub ? '<span class="pill build">✅ In vetrina</span>' : '') + '</div></div></div>' + rwb
+    + '<div class="row"><button type="button" class="btn ghost sm" data-act="sheetOpen" data-k="' + k + '">Modifica</button><button type="button" class="btn ghost sm" data-act="appDel" data-k="' + k + '">Elimina</button></div></div>';
 }
 const dateVal = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 const icoVal = (k, ap) => (S.ico && k in S.ico) ? S.ico[k] : ((ap && ap.icon) || '');
@@ -629,8 +647,7 @@ function extBox(k, ap) {
     + '<span class="field-note">Se hai già tester trovati altrove, l\'app compare nel Cantiere con il giorno di test. La data la trovi in Google Play Console. Resta un dato dichiarato da te.</span></div>';
 }
 function pubBox(k, ap) {
-  if (!ap.name) return '';
-  return extBox(k, ap) + '<div class="box"><label class="check" for="f-pub-' + k + '"><input type="checkbox" id="f-pub-' + k + '"' + (ap.pub ? ' checked' : '') + '><span>✅ Questa app è già pubblicata su Google Play</span></label>'
+  return '<div class="box"><label class="check" for="f-pub-' + k + '"><input type="checkbox" id="f-pub-' + k + '"' + (ap.pub ? ' checked' : '') + '><span>✅ Questa app è già pubblicata su Google Play</span></label>'
     + '<label for="f-store-' + k + '">Link su Google Play<input id="f-store-' + k + '" type="url" inputmode="url" maxlength="300" value="' + esc(ap.store || '') + '" placeholder="https://play.google.com/store/apps/details?id=..."><span class="field-note">Se la spunti, l\'app compare nella vetrina «Pubblicate» di Esplora.</span></label><p class="field-note">Spunta solo se l\'app ha superato il test chiuso ed è online su Google Play. Se la spunti con un\'app non ancora pubblicata, verrà tolta dalla vetrina.</p></div>';
 }
 function profileView(uid, edit) {
@@ -645,6 +662,8 @@ function profileView(uid, edit) {
   const copts = (u.country ? '' : '<option value="">Scegli il tuo paese</option>') + COUNTRIES.map(c => '<option value="' + c + '"' + (u.country === c ? ' selected' : '') + '>' + c + '</option>').join('');
   const bonus = creditsTotal(u); const shown = slotsShown(u);
   const mineList = appsOf(uid);
+  const target = !ap.name ? 'main' : (shown.find(k => !hasExtra(u, k)) || '');
+  const canUnlock = !target && !!S.users.get(me) && extraCount(u) < MAX_EXTRA;
   return (!S.users.get(me) ? '<div class="banner">Completa il profilo e pubblica la tua app per poter proporre scambi.</div>' : '')
     + moonCard(u)
     + inviteBox(false)
@@ -653,11 +672,16 @@ function profileView(uid, edit) {
     + '<label for="f-bio">Chi sei<textarea id="f-bio" maxlength="200" placeholder="Una riga su di te">' + esc(u.bio || '') + '</textarea><span class="field-note" id="c-f-bio">' + (u.bio || '').length + '/200</span></label>'
     + '<label for="f-email">Email dell\'account Google per i test<input id="f-email" type="email" inputmode="email" value="' + esc(S.priv.email || '') + '" placeholder="nome@gmail.com"><span class="field-note">Resta privata. Viene condivisa solo dentro uno scambio e solo se condividi anche tu.</span></label>'
     + '<label for="f-country">Il tuo paese<select id="f-country">' + copts + '</select><span class="field-note">Serve per far combaciare le richieste di tester. Lo scrivi tu, non viene verificato.</span></label>'
+    + '<div><button class="btn primary" type="submit">Salva profilo</button></div>'
+    + '<h2>Le mie app</h2><div class="row between"><span class="small muted">Android</span><span class="mono" id="appcnt">' + ((ap.name ? 1 : 0) + extraCount(u)) + ' / ' + (1 + MAX_EXTRA) + ' app</span></div>'
+    + (ap.name ? appRow('main', ap, bonus) : '') + shown.filter(k => hasExtra(u, k)).map(k => appRow(k, u.extra[k], bonus)).join('')
+    + (!ap.name && !shown.some(k => hasExtra(u, k)) ? '<p class="small muted">Non hai ancora aggiunto nessuna app.</p>' : '')
+    + (target ? '<button type="button" class="btn primary" data-act="sheetOpen" data-k="' + target + '">+ Aggiungi app</button>'
+      : (canUnlock ? '<button type="button" class="btn primary" data-act="slotOpen">+ Aggiungi app</button><p class="small muted">Hai usato lo slot gratuito. Sblocca uno slot con le Lune o subito per ' + SLOT_PRICE + '.</p>' + (S.slotReq ? '<p class="small"><b>Pagamento in verifica:</b> lo slot si sblocca appena confermato.</p>' : '')
+        : '<button type="button" class="btn primary" disabled>+ Aggiungi app</button><p class="small muted">Hai raggiunto il limite di ' + (1 + MAX_EXTRA) + ' app. Libera uno slot per inserirne un\'altra.</p>'))
     + appFields('main', ap, '📱 La tua app', bonus)
     + shown.map((k, i) => appFields(k, (u.extra && u.extra[k]) || {}, '🧩 Slot App Extra #' + (i + 1), bonus)).join('')
-    + (S.users.get(me) && ap.name && freeSlots(u) === 0 && extraCount(u) < MAX_EXTRA
-      ? '<div class="box"><b>Vuoi far testare un\'altra app?</b><p class="small muted">Hai usato lo slot gratuito. Sblocca uno slot con le Lune o subito per ' + SLOT_PRICE + '.</p>' + (S.slotReq ? '<p class="small"><b>Pagamento in verifica:</b> lo slot si sblocca appena confermato.</p>' : '') + '<div><button type="button" class="btn" data-act="slotOpen">+ Aggiungi un\'altra app</button></div></div>' : '')
-    + '<div><button class="btn primary" type="submit">Salva profilo</button></div></form>'
+    + '</form>'
     + keptCard()
     + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + '<section class="card"><h3>Feedback ricevuti</h3>' + fbList(uid) + '</section>' + (isAdminUser() ? '' : '');
 }
@@ -1570,10 +1594,27 @@ document.addEventListener('click', async e => {
     if (act === 'login') { try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (x) { if (x.code !== 'auth/popup-closed-by-user' && x.code !== 'auth/cancelled-popup-request') toast(x.code === 'auth/unauthorized-domain' ? 'Dominio non autorizzato: aggiungilo in Firebase > Authentication > Impostazioni.' : 'Accesso non riuscito. Riprova.'); } return; }
     if (act === 'pickFile') { const f = document.getElementById(b.dataset.k); if (f) f.click(); return; }
     if (act === 'slotOpen') { openSlot(); return; }
+    if (act === 'sheetOpen') { S.sheet = { k: b.dataset.k, step: 1 }; S.confirmC = S.confirmK = null; render(true); const bg = view.querySelector('.asbg:not([hidden])'); if (bg) bg.scrollTop = 0; return; }
+    if (act === 'sheetClose') { S.sheet = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }
+    if (act === 'sheetGo') {
+      const k = b.dataset.k, n = +b.dataset.s, bg = b.closest('.asbg'); if (!bg) return;
+      if (n > 1 && !($('#f-app-' + k).value || '').trim()) { toast('Scrivi il nome dell\'app.'); return; }
+      S.sheet = { k, step: n };
+      bg.querySelectorAll('[data-st]').forEach(x => { x.hidden = +x.dataset.st !== n; });
+      bg.querySelectorAll('.steps i').forEach((x, i) => x.classList.toggle('on', i + 1 <= n));
+      const sub = bg.querySelector('.sub'); if (sub) { sub.textContent = ['Passo 1 di 3 · App', 'Passo 2 di 3 · Test e tester', 'Passo 3 di 3 · Pubblicazione'][n - 1]; applyDom(sub); }
+      bg.scrollTop = 0; return;
+    }
+    if (act === 'appDel') {
+      const k = b.dataset.k;
+      if (openCount(k) > 0) { toast('Questa app ha ancora scambi aperti. Puoi toglierla quando sono tutti conclusi.'); return; }
+      S.sheet = { k, step: 3 }; if (k === 'main') { S.confirmC = k; S.confirmK = null; } else { S.confirmK = k; S.confirmC = null; }
+      render(true); return;
+    }
     if (act === 'slotClose') { closeSlot(); return; }
-    if (act === 'askClear') { S.confirmC = b.dataset.k; render(true); return; }
+    if (act === 'askClear') { S.confirmC = b.dataset.k; S.sheet = { k: b.dataset.k, step: 3 }; render(true); return; }
     if (act === 'noClear') { S.confirmC = null; render(true); return; }
-    if (act === 'askConclude') { S.confirmK = b.dataset.k; render(true); return; }
+    if (act === 'askConclude') { S.confirmK = b.dataset.k; S.sheet = { k: b.dataset.k, step: 3 }; render(true); return; }
     if (act === 'noConclude') { S.confirmK = null; render(true); return; }
     if (act === 'introNext') { introShow(introI + 1); return; }
     if (act === 'introClose') { closeIntro(); return; }
@@ -1744,7 +1785,7 @@ document.addEventListener('click', async e => {
       if (Object.keys(el).length) pv.extraLinks = el;
       if (k !== 'main' && S.priv.group) pv.group = S.priv.group; const eg = Object.assign({}, S.priv.extraGroups || {}); delete eg[k]; if (Object.keys(eg).length) pv.extraGroups = eg;
       await setDoc(doc(db, 'userPrivate', me), pv);
-      S.confirmC = null; if (S.ico) delete S.ico[k]; toast('Slot svuotato: puoi inserire una nuova app.');
+      S.confirmC = null; S.sheet = null; if (S.ico) delete S.ico[k]; toast('Slot svuotato: puoi inserire una nuova app.');
     } else if (act === 'concludeApp') {
       const k = b.dataset.k, u = S.users.get(me);
       if (!u || !hasExtra(u, k)) { S.confirmK = null; return; }
@@ -1759,7 +1800,7 @@ document.addEventListener('click', async e => {
       if (Object.keys(el).length) pv.extraLinks = el;
       if (S.priv.group) pv.group = S.priv.group; const eg = Object.assign({}, S.priv.extraGroups || {}); delete eg[k]; if (Object.keys(eg).length) pv.extraGroups = eg;
       await setDoc(doc(db, 'userPrivate', me), pv);
-      S.confirmK = null; toast('App conclusa. Lo slot si è azzerato: per riaverlo servono altre Lune.');
+      S.confirmK = null; S.sheet = null; toast('App conclusa. Lo slot si è azzerato: per riaverlo servono altre Lune.');
     } else if (act === 'propose') {
       const oA = b.dataset.oa || 'main'; const them = appOf(id, oA);
       const sel = document.getElementById('pick-' + id + '-' + oA);
@@ -1895,6 +1936,7 @@ document.addEventListener('submit', async e => {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Controlla l\'email.'); return; }
     const old = S.users.get(me) || {};
     const ks = ['main'].concat(slotsShown(old));
+    if (S.sheet && ks.includes(S.sheet.k)) { const nm0 = $('#f-app-' + S.sheet.k); if (nm0 && !nm0.disabled && !nm0.value.trim()) { toast('Scrivi il nome dell\'app.'); return; } }
     for (const k of ks) { const l = ($('#f-link-' + k).value || '').trim(); if (l && !/^https:\/\//i.test(l)) { toast('Il link deve iniziare con https://'); return; } }
     for (const k of ks) {
       const ac = $('#f-acc-' + k); if (!ac || ac.value !== 'group') continue; const g = ($('#f-grp-' + k).value || '').trim(), nm = ($('#f-app-' + k).value || '').trim();
@@ -1922,9 +1964,9 @@ document.addEventListener('submit', async e => {
         /* I paesi richiesti si possono cambiare anche con scambi aperti (gli scambi già avviati restano). */
         { const wsel = $('#f-want-' + k); if (locked && wsel) app.want = wsel.value; }
         const pc = $('#f-pub-' + k), sl = $('#f-store-' + k);
-        if (pc) { const st = (sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
+        if (pc && app.name) { const st = (sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
         const en = $('#f-extn-' + k);
-        if (en) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
+        if (en && app.name) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
         if (prev.prog) app.prog = prev.prog;
         if (prev.reward) app.reward = prev.reward;
         { const ic = (S.ico && k in S.ico) ? S.ico[k] : prev.icon; if (ic && ICO_RE.test(ic) && ic.length <= ICO_MAX) app.icon = ic; else delete app.icon; }
@@ -1957,7 +1999,7 @@ document.addEventListener('submit', async e => {
       const priv ={ email, link: mainLink }; if (mainGroup) priv.group = mainGroup; if (Object.keys(extraLinks).length) priv.extraLinks = extraLinks; if (Object.keys(extraGroups).length) priv.extraGroups = extraGroups;
       try { await setDoc(doc(db, 'userPrivate', me), priv); } catch (e) { e.step = 'link privati'; throw e; }
       const counted = await recordInvite(old, !!mainApp.name);
-      S.ico = {};
+      S.ico = {}; S.sheet = null; S.confirmC = S.confirmK = null;
       toast(counted ? 'Profilo salvato. Il tuo invito è stato registrato: grazie!' : (mainApp.name ? 'Profilo salvato' : 'Profilo salvato. Aggiungi la tua app per comparire in Esplora.'));
     } catch (err) { toastErr(err); } finally { busy = false; render(true); }
   }

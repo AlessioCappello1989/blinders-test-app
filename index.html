@@ -145,6 +145,18 @@ textarea{min-height:84px;resize:vertical}
 .rate.rr,.fbitem .st.rr,.stars.rr .star.on{color:#D32F2F}
 .rate.rg,.rate.ro,.rate.rd,.rate.rr{font-weight:700}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:20px 16px;display:flex;flex-direction:column;gap:6px}
+.asbg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;overflow:auto}
+.asbg[hidden]{display:none}
+.assheet.slot{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;border:0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));margin:0;display:flex;flex-direction:column;gap:12px}
+.assheet [data-st]{display:flex;flex-direction:column;gap:12px}
+.assheet [data-st][hidden]{display:none}
+.steps{display:flex;gap:6px}.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--accent)}
+.plat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.plb{border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 15px inherit;font-family:inherit}
+.plb small{font-weight:500;font-size:12px;color:var(--muted)}
+.plb[aria-pressed="true"]{border-color:var(--accent)}
+.plb:disabled{opacity:.55}
+.approw{display:flex;flex-direction:column;gap:8px}
 .banner{border:1px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:14px;background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;
   padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
@@ -433,6 +445,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261201c"></script>
+<script type="module" src="./app.js?v=20261202a"></script>
 </body>
 </html>
