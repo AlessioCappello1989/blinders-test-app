@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261202b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1479,6 +1479,7 @@ function gate(t, p, extra) { view.innerHTML = '<div class="empty login"><h3>' + 
 
 /* ---------- Render ---------- */
 function render(force) {
+  if (!force && S.sheet && view.querySelector('.asbg:not([hidden])')) { dirty = true; return; }
   if (!force) { const a = document.activeElement; if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { dirty = true; return; } }
   dirty = false;
   if (!me) return gate('Accedi per iniziare', (pendingInvite ? 'Sei stato invitato da un amico: registrati e pubblica la tua prima app e il tuo amico riceve 100 🌙. ' : '') + 'Crei il profilo, proponi scambi e chatti con gli altri sviluppatori. Se è la prima volta con email e password, tocca Registrati.', loginForm);
@@ -2004,7 +2005,7 @@ document.addEventListener('submit', async e => {
     } catch (err) { toastErr(err); } finally { busy = false; render(true); }
   }
 });
-document.addEventListener('focusout', () => { setTimeout(() => { if (dirty) { const a = document.activeElement; if (!(a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(); } }, 700); });
+document.addEventListener('focusout', () => { setTimeout(() => { if (dirty && !(S.sheet && view.querySelector('.asbg:not([hidden])'))) { const a = document.activeElement; if (!(a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(); } }, 700); });
 
 /* ---------- Avvio ---------- */
 function startData() {
