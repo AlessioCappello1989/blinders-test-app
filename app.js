@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261203a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261203b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -802,10 +802,10 @@ function msReached() {
 const msBase = k => k.split(':')[0];
 /* ---------- Presentazione di benvenuto: si mostra una volta ai nuovi iscritti (e da Impostazioni). ---------- */
 const INTRO = [
-  { img: 'avatar-bot.png', round: 1, t: 'Benvenuto su IronBlind 👋', p: 'Per pubblicare su Google Play servono 12 tester per 14 giorni. Qui li trovi scambiandoti i test 1 a 1 con altri sviluppatori Android.' },
-  { img: 'profile.jpg', t: 'Crea il tuo profilo 🧩', p: 'Aggiungi la tua app e il link di test su Google Play, oppure il tuo gruppo Google. La tua email resta privata finché non decidi di condividerla.' },
-  { img: 'explore.jpg', t: 'Scegli chi testare 🔍', p: 'Sfoglia le app in Esplora e proponi uno scambio: tu testi la sua app, lui testa la tua. Le app con più Lune per i tester stanno in cima.' },
-  { img: 'swaps.jpg', t: 'Passo dopo passo ✅', p: 'Condividete le email, aggiungetevi come tester e installate le app. Poi mandate uno screenshot: l\'altro conferma che l\'installazione c\'è.' },
+  { img: 'avatar-bot.png', round: 1, t: 'Benvenuto su IronBlind 👋', p: 'Per pubblicare su Google Play servono 12 tester per 14 giorni. Qui li trovi scambiandoti i test 1 a 1 con altri sviluppatori, su Android e su iOS.' },
+  { img: 'profile.jpg', t: 'Crea il tuo profilo 🧩', p: 'Aggiungi la tua app e scegli la piattaforma: Android (link di test su Google Play o gruppo Google) oppure iOS (link TestFlight). Indica anche con che dispositivi puoi testare. La tua email resta privata finché non decidi di condividerla.' },
+  { img: 'explore.jpg', t: 'Scegli chi testare 🔍', p: 'Sfoglia le app in Esplora e proponi uno scambio: tu testi la sua app, lui testa la tua. Vedi solo le app che puoi provare con i tuoi dispositivi. Le app con più Lune per i tester stanno in cima.' },
+  { img: 'swaps.jpg', t: 'Passo dopo passo ✅', p: 'App Android: condividete le email e aggiungetevi come tester. App iOS: basta aprire il link TestFlight e installare. Poi mandate uno screenshot: l\'altro conferma che l\'installazione c\'è.' },
   { emoji: '📅', t: 'Testa ogni giorno 📅', p: 'Per 14 giorni apri l\'app dal pulsante «Apri applicazione». In Scambi i filtri «Da testare» e «Testati» ti dicono cosa manca oggi.' },
   { emoji: '🌙', t: 'Guadagna Lune 🌙', p: '1 Luna per ogni giorno di test in cui apri IronBlind, più 5 Lune quando apri l\'app testata (una volta al giorno). Dopo i 14 giorni e il feedback ricevi anche la ricompensa dello sviluppatore.' },
   { emoji: '🧩', t: 'Usa le Lune 🧩', p: '20 Lune sbloccano un\'app in più, fino a 3. Offri Lune ai tuoi tester per salire in Esplora. Ogni amico che pubblica la sua prima app ti regala 100 Lune, fino a 3 amici.' }
