@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261204a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261204b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1401,7 +1401,7 @@ function swapView(id) {
   }
   const done = isDone(s);
   const mineE = S.myEmail, theirE = S.theirEmail;
-  const oApp = appOf(o, aidOf(s, o)), oIos = isLite(oApp), mIos = isLite(appOf(me, aidOf(s, me))), oWeb = isWeb(oApp);
+  const oLive = appOf(o, aidOf(s, o)), oIos = isLite(oLive), mIos = isLite(appOf(me, aidOf(s, me))), oWeb = isWeb(oLive);
   const oGrp = !!S.theirGroup, mGrp = !!S.myGroup, needMail = (!oGrp && !oIos) || (!mGrp && !mIos), gLoad = S.theirLink === undefined || S.myGroup === undefined;
   let step1 = '<div class="step"><h3><span class="k">1</span>' + (oGrp || mGrp || !needMail ? 'Accesso dei tester' : 'Scambio delle email') + '</h3>';
   if (oIos && !gLoad) step1 += '<div class="box mini"><p class="small"><b>' + esc(nameOf(o)) + ' ' + (oWeb ? 'usa un sito web.</b> Apri il suo link dal browser e prova l\'app.' : 'usa TestFlight (iOS).</b> Apri il suo link dal tuo iPhone o iPad, installa TestFlight e poi l\'app.') + ' Non serve scambiarsi email né entrare in gruppi.</p></div>';
