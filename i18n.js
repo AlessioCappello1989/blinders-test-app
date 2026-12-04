@@ -291,6 +291,8 @@ const E = {
   'usa un sito web.': 'uses a website.', " Apri il suo link dal browser e prova l'app. Non serve scambiarsi email né entrare in gruppi.": ' Open their link in the browser and try the app. No need to swap emails or join groups.', ' usa un sito web.': ' uses a website.',
   'La tua app è un sito web: ': 'Your app is a website: ',
   "Per avviare il test allega uno screenshot dell'app aperta nel browser, con il nome o l'indirizzo del sito ben visibili.": "To start the test attach a screenshot of the app open in the browser, with the site name or address clearly visible.",
+  '🌍 Android, iOS e Web': '🌍 Android, iOS and Web',
+  "Oggi puoi scambiare test per app Android (Google Play), iOS (TestFlight) e Web / PWA (siti e web app). Per iOS e Web basta il link pubblico: niente email né gruppi. Su Esplora vedi solo le app che puoi provare con i tuoi dispositivi.": 'You can now swap tests for Android apps (Google Play), iOS apps (TestFlight) and Web / PWA (sites and web apps). For iOS and Web the public link is enough: no emails or groups. In Explore you only see the apps you can try with your devices.',
   'TestFlight': 'TestFlight', 'Link pubblico TestFlight': 'TestFlight public link', 'Inserisci il link pubblico TestFlight.': 'Enter the TestFlight public link.',
   'Con TestFlight non servono email né gruppi: il tester apre il tuo link, installa TestFlight e prova la tua app. Le build di TestFlight durano 90 giorni.': 'With TestFlight you need no emails or groups: the tester opens your link, installs TestFlight and tries your app. TestFlight builds last 90 days.',
   'Il link TestFlight deve essere come https://testflight.apple.com/join/XXXX': 'The TestFlight link must look like https://testflight.apple.com/join/XXXX',

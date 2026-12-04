@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261204b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261204c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1186,6 +1186,7 @@ function openModal(title, body) {
 }
 function openAbout() {
   openModal('Chi siamo', '<div><h3>🚀 Chi siamo</h3><p style="margin-top:6px">IronBlind (ironblind.it) nasce per aiutare gli sviluppatori indipendenti a superare il requisito di 12 tester per 14 giorni imposto da Google Play Console. La nostra community permette agli sviluppatori di fare squadra, testare reciprocamente le app e scambiare feedback costruttivi.</p></div>'
+    + '<div class="step"><h3>🌍 Android, iOS e Web</h3><p class="small muted">Oggi puoi scambiare test per app Android (Google Play), iOS (TestFlight) e Web / PWA (siti e web app). Per iOS e Web basta il link pubblico: niente email né gruppi. Su Esplora vedi solo le app che puoi provare con i tuoi dispositivi.</p></div>'
     + '<div class="step"><h3>🔒 Privacy degli scambi</h3><p class="small muted">Email, link di test e chat di uno scambio li vedono solo i due partecipanti. Gli screenshot di installazione li vede solo l\'altro partecipante e vengono cancellati dopo la sua conferma. Il proprietario del sito può vedere l\'elenco degli scambi (chi, quali app, stato) per annullare quelli rimasti fermi e cancellarne le foto, ma non legge email, link, chat né screenshot.</p></div>'
     + (PAYPAL_ME ? '<div class="step"><h3>☕ Sostieni IronBlind</h3><p>IronBlind è gratuita. Se ti è utile puoi offrirmi un caffè con PayPal, con l\'importo che preferisci. Non sblocca nulla: è solo un grazie.</p><a class="btn primary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(tipUrl()) + '">Offrimi un caffè con PayPal</a></div>' : ''));
 }
