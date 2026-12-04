@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261203b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261204a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -224,7 +224,11 @@ const TF_LINK = /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]{4,}\/?$/;
 const isIos = a => !!(a && a.plat === 'ios');
 const storeRe = a => isIos(a) ? APPSTORE : PLAY;
 const devsOf = u => (u && Array.isArray(u.dev) && u.dev.length ? u.dev : ['and']);
-const canTry = (u, a) => devsOf(u).indexOf(isIos(a) ? 'ios' : 'and') > -1;
+/* Web / PWA: link pubblico del sito, come iOS niente email né gruppi; basta un browser, quindi nessun vincolo di dispositivo e nessuna vetrina. App web ha plat: 'web'. */
+const WEB_LINK = /^https:\/\/[^\s\/?#]+\.[^\s\/?#]{2,}([\/?#]\S*)?$/i;
+const isWeb = a => !!(a && a.plat === 'web');
+const isLite = a => isIos(a) || isWeb(a);
+const canTry = (u, a) => isWeb(a) || devsOf(u).indexOf(isIos(a) ? 'ios' : 'and') > -1;
 /* Al salvataggio il link deve essere la pagina di una app (…/store/apps/details?id=nome.pacchetto). Le app già salvate con altri link di play.google.com restano visibili. */
 const PLAY_PAGE = /^https:\/\/play\.google\.com\/store\/apps\/details\?id=[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+(&.*)?$/;
 const urlMark = u => { u = u || ''; try { const x = new URL(u); if (PLAY_PAGE.test(u)) return esc(u); const i = u.indexOf(x.host); return esc(u.slice(0, i)) + '<mark>' + esc(x.host) + '</mark>' + esc(u.slice(i + x.host.length)); } catch (e) { return esc(u); } };
@@ -260,7 +264,7 @@ function buildInfo(a) {
   const day = full ? Math.max(1, Math.min(14, Math.floor((Date.now() - t12) / DAY) + 1)) : 0;
   return { n, ext: en, full, finished, day };
 }
-const isBuildApp = (uid, a) => { if (isIos(a)) return false; const i = buildInfo(a); return !!(a && i.n > 0 && !i.finished && !S.hidden.has(uid + '_' + a.id)); };
+const isBuildApp = (uid, a) => { if (isLite(a)) return false; const i = buildInfo(a); return !!(a && i.n > 0 && !i.finished && !S.hidden.has(uid + '_' + a.id)); };
 const progDay = a => buildInfo(a).day;
 /* Tester di una mia app: chi ha avviato il test; first = inizio del più vecchio test ancora in corso. */
 function progOf(aid) {
@@ -457,7 +461,7 @@ function exploreItems() {
     }
     const budget = x.own && !x.a.kept ?'<div><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(x.a.id) + '">🌙 <span>Gestione Budget</span></button></div>' : '';
     return '<article class="card app' + xcls(x.a.id) + '">' + rwBadge(x.a) + '<div class="row between"><button class="who" data-act="user" data-id="' + esc(x.id) + '">' + av(x.id) + '<span class="n">' + esc(nameOf(x.id)) + '</span></button>' + rate(x.st) + '</div>'
-      + '<div><div class="row" style="margin-bottom:4px"><span class="small muted mono">' + (isExtra(x.a.id) ? '' : '📱 ') + 'APP DA TESTARE</span>' + xtag(x.a.id) + (x.own ? '<span class="pill">La tua app</span>' : '') + state + '</div><div class="aprow">' + appIc(x.a) + '<h3 class="appname">' + esc(x.a.name) + '</h3></div><div class="row" style="margin-top:4px"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span>' + (isIos(x.a) ? '<span class="chip">🍎 iOS</span>' : '') + '<span class="chip">' + esc(x.u.country || 'Paese n.d.') + '</span><span class="chip">Cerca: ' + esc(x.a.want || 'tutti i paesi') + '</span><span class="small muted">' + x.st.done + ' tester completati</span></div></div>'
+      + '<div><div class="row" style="margin-bottom:4px"><span class="small muted mono">' + (isExtra(x.a.id) ? '' : '📱 ') + 'APP DA TESTARE</span>' + xtag(x.a.id) + (x.own ? '<span class="pill">La tua app</span>' : '') + state + '</div><div class="aprow">' + appIc(x.a) + '<h3 class="appname">' + esc(x.a.name) + '</h3></div><div class="row" style="margin-top:4px"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span>' + (isIos(x.a) ? '<span class="chip">🍎 iOS</span>' : isWeb(x.a) ? '<span class="chip">🌐 Web</span>' : '') + '<span class="chip">' + esc(x.u.country || 'Paese n.d.') + '</span><span class="chip">Cerca: ' + esc(x.a.want || 'tutti i paesi') + '</span><span class="small muted">' + x.st.done + ' tester completati</span></div></div>'
       + (x.a.desc ? '<p class="desc">' + esc(x.a.desc) + '</p>' : '')
       + extra + pickH + (act ? '<div>' + act + '</div>' : '') + budget + '</article>';
   }).join('') + note;
@@ -613,16 +617,18 @@ function appFields(k, ap, title, bonus) {
   const stp = (n, body) => '<div data-st="' + n + '"' + (st === n ? '' : ' hidden') + '>' + body + '</div>';
   const go = (n, t, c) => '<button type="button" class="btn ' + c + '" data-act="sheetGo" data-k="' + k + '" data-s="' + n + '">' + t + '</button>';
   const bar = '<div class="steps" aria-hidden="true">' + [1, 2, 3].map(n => '<i' + (n <= st ? ' class="on"' : '') + '></i>').join('') + '</div>';
-  const ios = isIos(ap), pd = lock ? ' disabled aria-disabled="true"' : '';
-  const plat = '<div><span class="lab-t">Piattaforma</span><input type="hidden" id="f-plat-' + k + '" value="' + (ios ? 'ios' : '') + '"><div class="plat">'
-    + '<button type="button" class="plb" data-act="platSet" data-k="' + k + '" data-p="and" aria-pressed="' + !ios + '"' + pd + '><span>🤖 Android</span><small>Google Play</small></button>'
-    + '<button type="button" class="plb" data-act="platSet" data-k="' + k + '" data-p="ios" aria-pressed="' + ios + '"' + pd + '><span>🍎 iOS</span><small>TestFlight</small></button></div></div>';
-  const dpl = (p, body) => '<div data-pl="' + p + '"' + ((p === 'ios') === ios ? '' : ' hidden') + '>' + body + '</div>';
+  const pf = isWeb(ap) ? 'web' : isIos(ap) ? 'ios' : 'and', ios = pf === 'ios', pd = lock ? ' disabled aria-disabled="true"' : '';
+  const plat = '<div><span class="lab-t">Piattaforma</span><input type="hidden" id="f-plat-' + k + '" value="' + (pf === 'and' ? '' : pf) + '"><div class="plat">'
+    + '<button type="button" class="plb" data-act="platSet" data-k="' + k + '" data-p="and" aria-pressed="' + (pf === 'and') + '"' + pd + '><span>🤖 Android</span><small>Google Play</small></button>'
+    + '<button type="button" class="plb" data-act="platSet" data-k="' + k + '" data-p="ios" aria-pressed="' + ios + '"' + pd + '><span>🍎 iOS</span><small>TestFlight</small></button>'
+    + '<button type="button" class="plb" data-act="platSet" data-k="' + k + '" data-p="web" aria-pressed="' + (pf === 'web') + '"' + pd + '><span>🌐 Web</span><small>Sito / PWA</small></button></div></div>';
+  const dpl = (p, body) => '<div data-pl="' + p + '"' + (p.split(' ').includes(pf) ? '' : ' hidden') + '>' + body + '</div>';
   const sName = '' + plat + '<label for="f-app-' + k + '">Nome dell\'app<input id="f-app-' + k + '" maxlength="50"' + dis + ' value="' + esc(ap.name || '') + '"><span class="field-note" id="c-f-app-' + k + '">' + (ap.name || '').length + '/50</span></label>';
   const sIco = '' + '<div class="lab-ic"><span class="lab-t">Icona dell\'app</span><div class="icrow">' + icoPv(k, ap) + '<div class="icbtns"><label class="btn ghost sm" for="f-ico-' + k + '">Scegli immagine</label><button type="button" class="btn ghost sm" id="ico-rm-' + k + '" data-act="icoRm" data-k="' + k + '"' + (icoVal(k, ap) ? '' : ' hidden') + '>Rimuovi</button></div></div><input type="file" id="f-ico-' + k + '" class="ico-in" accept="image/png,image/jpeg,image/webp"><span class="field-note" id="ico-n-' + k + '">PNG, JPG o WebP. Meglio un quadrato, come l\'icona che hai su Play Store. Viene ridotta e compressa sul tuo telefono.</span></div>';
   const sCat = '' + '<label for="f-cat-' + k + '">Categoria<select id="f-cat-' + k + '"' + dis + '>' + opts + '</select></label>';
-  const sLink = '' + '<label for="f-link-' + k + '"><span data-pl="and"' + (ios ? ' hidden' : '') + '>Link di adesione al test</span><span data-pl="ios"' + (ios ? '' : ' hidden') + '>Link pubblico TestFlight</span><span class="req" id="f-reqlk-' + k + '" aria-hidden="true"> *</span><input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="' + (ios ? 'https://testflight.apple.com/join/...' : 'https://play.google.com/apps/testing/...') + '"><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label>'
-    + dpl('ios', '<div class="banner">Con TestFlight non servono email né gruppi: il tester apre il tuo link, installa TestFlight e prova la tua app. Le build di TestFlight durano 90 giorni.</div>');
+  const sLink = '' + '<label for="f-link-' + k + '"><span data-pl="and"' + (pf === 'and' ? '' : ' hidden') + '>Link di adesione al test</span><span data-pl="ios"' + (ios ? '' : ' hidden') + '>Link pubblico TestFlight</span><span data-pl="web"' + (pf === 'web' ? '' : ' hidden') + '>Link pubblico del sito</span><span class="req" id="f-reqlk-' + k + '" aria-hidden="true"> *</span><input id="f-link-' + k + '" type="url" inputmode="url"' + dis + ' value="' + esc(lk) + '" placeholder="' + (ios ? 'https://testflight.apple.com/join/...' : pf === 'web' ? 'https://www.tuosito.it' : 'https://play.google.com/apps/testing/...') + '"><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te.</span></label>'
+    + dpl('ios', '<div class="banner">Con TestFlight non servono email né gruppi: il tester apre il tuo link, installa TestFlight e prova la tua app. Le build di TestFlight durano 90 giorni.</div>')
+    + dpl('web', '<div class="banner">Per siti, web app e PWA non servono email né gruppi: il tester apre il tuo link nel browser e prova l\'app. Se serve un login, descrivilo in «Cosa deve provare il tester» (account demo o registrazione libera).</div>');
   const sAcc = '' + '<label for="f-acc-' + k + '">Come accederanno i tester alla tua app?<select id="f-acc-' + k + '"' + dis + '><option value="">Lista email</option><option value="group"' + (ap.acc === 'group' ? ' selected' : '') + '>Gruppo Google</option></select><span class="field-note">Lista email: aggiungi le email dei tester in Play Console. Gruppo Google: colleghi il gruppo una volta sola e i tester entrano da soli.</span></label>';
   const sGrp = '' + '<div id="f-grpw-' + k + '"' + (ap.acc === 'group' ? '' : ' hidden') + '><div class="banner">Con il Gruppo Google servono <b>entrambi i link</b>: il link di adesione al test (per installare l\'app) e il link del gruppo (per entrare tra i tester). Se ne manca uno, il tester non può completare l\'adesione.</div><label for="f-grp-' + k + '">Link del gruppo Google<span class="req" aria-hidden="true"> *</span><input id="f-grp-' + k + '" type="url" inputmode="url" maxlength="300"' + dis + ' value="' + esc(groupFor(k)) + '" placeholder="https://groups.google.com/g/..."><span class="field-note">Resta privato: lo vede solo chi accetta uno scambio con te. Se il gruppo richiede approvazione, accetta le richieste da Google Gruppi.</span></label></div>';
   const sWant = '' + '<label for="f-want-' + k + '">Tester che ti servono<select id="f-want-' + k + '">' + wopts + '</select><span class="field-note">Vedrai e potrai scambiare solo con chi è di quel paese e accetta il tuo.</span></label>';
@@ -632,7 +638,7 @@ function appFields(k, ap, title, bonus) {
     + '<div class="row small muted"><span>' + title + '</span>' + pill + '</div>' + note;
   const s1 = stp(1, sName + sIco + sCat + sWant + sDesc + '<div class="row">' + go(2, 'Avanti', 'primary') + '<button type="button" class="btn ghost" data-act="sheetClose">Annulla</button></div>');
   const s2 = stp(2, sLink + dpl('and', sAcc + sGrp + extBox(k, ap)) + '<div class="row">' + go(3, 'Avanti', 'primary') + go(1, 'Indietro', 'ghost') + '</div>');
-  const s3 = stp(3, pubBox(k, ap) + '<div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
+  const s3 = stp(3, dpl('and ios', pubBox(k, ap)) + dpl('web', '<p class="small muted">Le app web non vanno in vetrina: sono già online. Salva l\'app per renderla visibile in Esplora.</p>') + '<div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
   return '<div class="asbg"' + (open ? '' : ' hidden') + ' data-k="' + k + '"><div class="slot assheet' + (k === 'main' ? ' main' : '') + '" role="dialog" aria-label="' + ttl + '">' + hd + s1 + s2 + s3 + '</div></div>';
 }
 /* Caselle degli slot: Principale + 3 extra (in uso / liberi / da sbloccare con le Lune). */
@@ -651,7 +657,7 @@ function slotGrid(u, ap, unl, canUnlock) {
 function appRow(k, ap, bonus) {
   const n = openCount(k), lock = n > 0;
   const rwb = '<div class="rwrow"><span class="small">🌙 <span>Ricompensa per tester:</span> <b>' + (rwReward(ap) ? rwReward(ap) + ' 🌙' : '—') + '</b></span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + k + '"><span>Gestione Budget</span></button></div>';
-  return '<div class="box approw"><div class="aprow">' + appIc(ap) + '<div style="min-width:0"><b>' + esc(ap.name) + '</b><div class="small muted">' + esc(ap.cat || 'Altro') + (k === 'main' ? ' · Principale' : '') + '</div><div class="row"><span class="pill ok">' + (isIos(ap) ? '🍎 iOS' : '🤖 Android') + '</span>' + (lock ? '<span class="pill warn">Bloccata · ' + n + (n === 1 ? ' scambio' : ' scambi') + '</span>' : '') + (ap.pub ? '<span class="pill build">✅ In vetrina</span>' : '') + '</div></div></div>' + rwb
+  return '<div class="box approw"><div class="aprow">' + appIc(ap) + '<div style="min-width:0"><b>' + esc(ap.name) + '</b><div class="small muted">' + esc(ap.cat || 'Altro') + (k === 'main' ? ' · Principale' : '') + '</div><div class="row"><span class="pill ok">' + (isWeb(ap) ? '🌐 Web' : isIos(ap) ? '🍎 iOS' : '🤖 Android') + '</span>' + (lock ? '<span class="pill warn">Bloccata · ' + n + (n === 1 ? ' scambio' : ' scambi') + '</span>' : '') + (ap.pub ? '<span class="pill build">✅ In vetrina</span>' : '') + '</div></div></div>' + rwb
     + '<div class="row"><button type="button" class="btn ghost sm" data-act="sheetOpen" data-k="' + k + '">Modifica</button><button type="button" class="btn ghost sm" data-act="appDel" data-k="' + k + '">Elimina</button></div></div>';
 }
 const dateVal = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
@@ -1395,10 +1401,10 @@ function swapView(id) {
   }
   const done = isDone(s);
   const mineE = S.myEmail, theirE = S.theirEmail;
-  const oIos = isIos(appOf(o, aidOf(s, o))), mIos = isIos(appOf(me, aidOf(s, me)));
+  const oApp = appOf(o, aidOf(s, o)), oIos = isLite(oApp), mIos = isLite(appOf(me, aidOf(s, me))), oWeb = isWeb(oApp);
   const oGrp = !!S.theirGroup, mGrp = !!S.myGroup, needMail = (!oGrp && !oIos) || (!mGrp && !mIos), gLoad = S.theirLink === undefined || S.myGroup === undefined;
   let step1 = '<div class="step"><h3><span class="k">1</span>' + (oGrp || mGrp || !needMail ? 'Accesso dei tester' : 'Scambio delle email') + '</h3>';
-  if (oIos && !gLoad) step1 += '<div class="box mini"><p class="small"><b>' + esc(nameOf(o)) + ' usa TestFlight (iOS).</b> Apri il suo link dal tuo iPhone o iPad, installa TestFlight e poi l\'app. Non serve scambiarsi email né entrare in gruppi.</p></div>';
+  if (oIos && !gLoad) step1 += '<div class="box mini"><p class="small"><b>' + esc(nameOf(o)) + ' ' + (oWeb ? 'usa un sito web.</b> Apri il suo link dal browser e prova l\'app.' : 'usa TestFlight (iOS).</b> Apri il suo link dal tuo iPhone o iPad, installa TestFlight e poi l\'app.') + ' Non serve scambiarsi email né entrare in gruppi.</p></div>';
   if (gLoad) step1 += '<p class="small muted">Caricamento…</p>';
   else {
   if (needMail) {
@@ -1419,7 +1425,7 @@ function swapView(id) {
   }
   if (mGrp) step1 += (s.joined && s.joined[o]) ? '<p class="small"><span class="pill ok">✓ ' + esc(nameOf(o)) + ' è entrato nel gruppo</span></p>'
     : '<p class="small muted">Aspetta che ' + esc(nameOf(o)) + ' entri nel gruppo Google della tua app. Se il gruppo richiede approvazione, accettalo da Google Gruppi.</p>';
-  else if (mIos) step1 += '<p class="small muted">La tua app è su TestFlight: ' + esc(nameOf(o)) + ' entra dal tuo link pubblico, non devi aggiungere nessuno.</p>';
+  else if (mIos) step1 += '<p class="small muted">' + (isWeb(appOf(me, aidOf(s, me))) ? 'La tua app è un sito web: ' : 'La tua app è su TestFlight: ') + esc(nameOf(o)) + ' entra dal tuo link pubblico, non devi aggiungere nessuno.</p>';
   else {
     if (!(s.ready && s.ready[me])) step1 += '<div class="box mini"><p class="small">Quando hai aggiunto la sua email tra i tester della tua app in Play Console, confermalo: solo allora ' + esc(nameOf(o)) + ' potrà installare e avviare il test.</p><div>' + (mineE && theirE ? '<button class="btn primary" data-act="ready" data-id="' + esc(id) + '">Ho aggiunto la sua email ai tester</button>' : '<button class="btn" disabled aria-disabled="true">Ho aggiunto la sua email ai tester</button>') + '</div></div>';
     else step1 += '<p class="small"><span class="pill ok">✓ Hai aggiunto ' + esc(nameOf(o)) + ' ai tester</span></p>';
@@ -1439,7 +1445,7 @@ function swapView(id) {
   const draft = S.draft && S.draft.id === id ? S.draft.img : null, saved = S.myProof && proofLive(S.myProof) ? S.myProof.img : null, shown = draft || saved;
   if (el === null) step2 += S.theirLink === undefined || S.myProof === undefined ? '<p class="small muted">Caricamento…</p>' : !S.theirLink
     ? '<p class="small muted">Potrai avviare il test quando avrai il link dell\'app da installare.</p>'
-    : (rdy ? '<div class="box mini"><p class="small">' + (oIos ? 'Per avviare il test allega uno screenshot della pagina TestFlight dell\'app, con il pulsante "Apri" e il nome dell\'app ben visibili.' : 'Per avviare il test allega uno screenshot della pagina dell\'app su Play Store, con il pulsante "Disinstalla" o "Apri" e il nome dell\'app ben visibili.') + ' Controlla che non mostri notifiche o dati personali: lo vede solo ' + esc(nameOf(o)) + ' e viene cancellato dopo la sua conferma.</p>'
+    : (rdy ? '<div class="box mini"><p class="small">' + (oWeb ? 'Per avviare il test allega uno screenshot dell\'app aperta nel browser, con il nome o l\'indirizzo del sito ben visibili.' : oIos ? 'Per avviare il test allega uno screenshot della pagina TestFlight dell\'app, con il pulsante "Apri" e il nome dell\'app ben visibili.' :'Per avviare il test allega uno screenshot della pagina dell\'app su Play Store, con il pulsante "Disinstalla" o "Apri" e il nome dell\'app ben visibili.') + ' Controlla che non mostri notifiche o dati personali: lo vede solo ' + esc(nameOf(o)) + ' e viene cancellato dopo la sua conferma.</p>'
         + (shown ? '<img class="proof" src="' + shown + '" alt="Anteprima dello screenshot">' : '')
         + '<button type="button" class="btn" style="text-align:center" data-act="pickFile" data-k="proofin">' + (shown ? '📷 Cambia screenshot' : '📷 Allega screenshot') + '</button>'
         + (shown ? '<div><button class="btn primary" data-act="startTest" data-id="' + esc(id) + '">Ho installato l\'app, avvia i 14 giorni</button></div>' : '') + '</div>'
@@ -1643,10 +1649,10 @@ document.addEventListener('click', async e => {
     if (act === 'platSet') {
       S.noRender = true;
       const k = b.dataset.k, p = b.dataset.p, bg = b.closest('.asbg'); if (!bg || b.disabled) return;
-      const hid = $('#f-plat-' + k); if (hid) hid.value = p === 'ios' ? 'ios' : '';
+      const hid = $('#f-plat-' + k); if (hid) hid.value = p === 'and' ? '' : p;
       bg.querySelectorAll('.plb').forEach(x => x.setAttribute('aria-pressed', x === b));
-      bg.querySelectorAll('[data-pl]').forEach(x => { x.hidden = x.dataset.pl !== p; });
-      const lkEl = $('#f-link-' + k); if (lkEl) lkEl.placeholder = p === 'ios' ? 'https://testflight.apple.com/join/...' : 'https://play.google.com/apps/testing/...';
+      bg.querySelectorAll('[data-pl]').forEach(x => { x.hidden = !x.dataset.pl.split(' ').includes(p); });
+      const lkEl = $('#f-link-' + k); if (lkEl) lkEl.placeholder = p === 'ios' ? 'https://testflight.apple.com/join/...' : p === 'web' ? 'https://www.tuosito.it' : 'https://play.google.com/apps/testing/...';
       const stEl = $('#f-store-' + k); if (stEl) stEl.placeholder = p === 'ios' ? 'https://apps.apple.com/app/...' : 'https://play.google.com/store/apps/details?id=...';
       return;
     }
@@ -1659,6 +1665,9 @@ document.addEventListener('click', async e => {
         if (pl && pl.value === 'ios' && lkEl && !lkEl.disabled) {
           const v = (lkEl.value || '').trim();
           if (!TF_LINK.test(v)) { toast(v ? 'Il link TestFlight deve essere come https://testflight.apple.com/join/XXXX' : 'Inserisci il link pubblico TestFlight.'); return; }
+        } else if (pl && pl.value === 'web' && lkEl && !lkEl.disabled) {
+          const v = (lkEl.value || '').trim();
+          if (!WEB_LINK.test(v)) { toast(v ? 'Il link del sito deve essere come https://www.tuosito.it' : 'Inserisci il link pubblico del sito.'); return; }
         } else if (ac && !ac.disabled) {
           if (!(lkEl.value || '').trim()) { toast(ac.value === 'group' ? 'Con il Gruppo Google servono entrambi i link: adesione al test e gruppo.' : 'Inserisci il link di adesione al test.'); return; }
           if (ac.value === 'group' && !($('#f-grp-' + k).value || '').trim()) { toast('Con il Gruppo Google servono entrambi i link: adesione al test e gruppo.'); return; }
@@ -1930,7 +1939,7 @@ document.addEventListener('click', async e => {
     } else if (act === 'startTest') {
       if (!S.theirLink) { toast('Prima ti serve il link dell\'app da installare.'); return; }
       if (S.theirGroup) { if (!(s.joined && s.joined[me])) { toast('Prima entra nel gruppo Google e confermalo.'); return; } }
-      else if (!(s.ready && s.ready[s.a === me ? s.b : s.a]) && !isIos(appOf(s.a === me ? s.b : s.a, aidOf(s, s.a === me ? s.b : s.a)))) { toast('Aspetta che ti aggiunga ai tester.'); return; }
+      else if (!(s.ready && s.ready[s.a === me ? s.b : s.a]) && !isLite(appOf(s.a === me ? s.b : s.a, aidOf(s, s.a === me ? s.b : s.a)))) { toast('Aspetta che ti aggiunga ai tester.'); return; }
       const dr = S.draft && S.draft.id === id ? S.draft.img : null;
       if (!dr && !(S.myProof && proofLive(S.myProof))) { toast('Allega lo screenshot dell\'installazione.'); return; }
       if (dr) { await setDoc(doc(db, 'swaps', id, 'proofs', me), { img: dr, at: Date.now(), exp: new Date(Date.now() + PROOF_DAYS * DAY), st: 'pending' }); S.draft = null; }
@@ -2005,11 +2014,13 @@ document.addEventListener('submit', async e => {
     const ks = ['main'].concat(slotsShown(old));
     if (S.sheet && ks.includes(S.sheet.k)) { const nm0 = $('#f-app-' + S.sheet.k); if (nm0 && !nm0.disabled && !nm0.value.trim()) { toast('Scrivi il nome dell\'app.'); return; } }
     if (S.sheet && ks.includes(S.sheet.k)) { const lk0 = $('#f-link-' + S.sheet.k); if (lk0 && !lk0.disabled && !lk0.value.trim()) { toast('Inserisci il link di adesione al test.'); return; } }
-    const isI = k => { const p = $('#f-plat-' + k); return !!(p && p.value === 'ios'); };
+    const plOf = k => { const p = $('#f-plat-' + k); return p ? p.value : ''; };
+    const isI = k => plOf(k) === 'ios' || plOf(k) === 'web';
     for (const k of ks) { const l = ($('#f-link-' + k).value || '').trim(); if (l && !/^https:\/\//i.test(l)) { toast('Il link deve iniziare con https://'); return; } }
     for (const k of ks) {
       const l = ($('#f-link-' + k).value || '').trim(), nm = ($('#f-app-' + k).value || '').trim(), lc = $('#f-link-' + k).disabled;
-      if (isI(k) && nm && !lc && !TF_LINK.test(l)) { toast('Il link TestFlight deve essere come https://testflight.apple.com/join/XXXX'); return; }
+      if (plOf(k) === 'ios' && nm && !lc && !TF_LINK.test(l)) { toast('Il link TestFlight deve essere come https://testflight.apple.com/join/XXXX'); return; }
+      if (plOf(k) === 'web' && nm && !lc && !WEB_LINK.test(l)) { toast('Il link del sito deve essere come https://www.tuosito.it'); return; }
     }
     for (const k of ks) {
       if (isI(k)) continue;
@@ -2025,6 +2036,7 @@ document.addEventListener('submit', async e => {
     }
     for (const k of ks) {
       const pc = $('#f-pub-' + k), sl = $('#f-store-' + k), sv = (sl && sl.value || '').trim();
+      if (plOf(k) === 'web') continue;
       if (isI(k)) {
         if (pc && pc.checked && !sv) { toast('Per la vetrina serve il link dell\'App Store (https://apps.apple.com/...)'); return; }
         if (sv && !APPSTORE_PAGE.test(sv)) { toast('Questo non è un link dell\'App Store. Usa quello della tua app, ad esempio https://apps.apple.com/it/app/nome/id123456789'); return; }
@@ -2041,18 +2053,18 @@ document.addEventListener('submit', async e => {
         // Con scambi aperti su quell'app non si cambia: si riscrive quella già salvata.
         const locked = openCount(k) > 0 && !!prev.name;
         const app = locked ? prev : { name: $('#f-app-' + k).value.trim().slice(0, 50), want: $('#f-want-' + k).value, cat: $('#f-cat-' + k).value, desc: $('#f-desc-' + k).value.trim().slice(0, 500) };
-        if (!locked && isI(k)) app.plat = 'ios';
+        if (!locked && isI(k)) app.plat = plOf(k);
         /* I paesi richiesti si possono cambiare anche con scambi aperti (gli scambi già avviati restano). */
         { const wsel = $('#f-want-' + k); if (locked && wsel) app.want = wsel.value; }
         const pc = $('#f-pub-' + k), sl = $('#f-store-' + k);
-        if (pc && app.name) { const st = (sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
+        if (pc && app.name && !isWeb(app)) { const st =(sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
         const en = $('#f-extn-' + k);
-        if (en && app.name && !isIos(app)) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
+        if (en && app.name && !isLite(app)) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
         if (prev.prog) app.prog = prev.prog;
         if (prev.reward) app.reward = prev.reward;
         { const ic = (S.ico && k in S.ico) ? S.ico[k] : prev.icon; if (ic && ICO_RE.test(ic) && ic.length <= ICO_MAX) app.icon = ic; else delete app.icon; }
         const lk = locked ? linkFor(k) : $('#f-link-' + k).value.trim();
-        const ac = isIos(app) ? null : $('#f-acc-' + k); let gl = '';
+        const ac = isLite(app) ? null : $('#f-acc-' + k); let gl = '';
         if (locked) { gl = groupFor(k); if (prev.acc === 'group') app.acc = 'group'; }
         else if (ac && ac.value === 'group') { gl = ($('#f-grp-' + k).value || '').trim(); if (gl) app.acc = 'group'; }
         if (k === 'main') { mainApp = app; mainLink = lk; mainGroup = gl; } else if (app.name) { extra[k] = app; extraLinks[k] = lk; if (gl) extraGroups[k] = gl; }
