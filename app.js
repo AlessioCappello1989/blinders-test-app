@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261205b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261205c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -689,9 +689,8 @@ function extBox(k, ap) {
 }
 function pubBox(k, ap) {
   const ios = isIos(ap), pl = (p, t) => '<span data-pl="' + p + '"' + ((p === 'ios') === ios ? '' : ' hidden') + '>' + t + '</span>';
-  return '<div class="box"><label class="check" for="f-pub-' + k + '"><input type="checkbox" id="f-pub-' + k + '"' + (ap.pub ? ' checked' : '') + '><span>✅ ' + pl('and', 'Questa app è già pubblicata su Google Play') + pl('ios', 'Questa app è già pubblicata su App Store') + '</span></label>'
-    + '<label for="f-store-' + k + '">' + pl('and', 'Link su Google Play') + pl('ios', 'Link su App Store') + '<input id="f-store-' + k + '" type="url" inputmode="url" maxlength="300" value="' + esc(ap.store || '') + '" placeholder="' + (ios ? 'https://apps.apple.com/app/...' : 'https://play.google.com/store/apps/details?id=...') + '"><span class="field-note">Se la spunti, l\'app compare nella vetrina «Pubblicate» di Esplora.</span></label>'
-    + '<p class="field-note">' + pl('and', 'Spunta solo se l\'app ha superato il test chiuso ed è online su Google Play. Se la spunti con un\'app non ancora pubblicata, verrà tolta dalla vetrina.') + pl('ios', 'Spunta solo se l\'app è online su App Store. Se la spunti con un\'app non ancora pubblicata, verrà tolta dalla vetrina.') + '</p></div>';
+  return '<div class="box"><p class="banner">🧪 <b>App ancora in test?</b> Lascia tutto com\'è e premi <b>Salva app</b>.</p><label class="check" for="f-pub-' + k + '"><input type="checkbox" id="f-pub-' + k + '" class="pubck"' + (ap.pub ? ' checked' : '') + '><span>' + pl('and', 'È già online su Google Play') + pl('ios', 'È già online su App Store') + '</span></label>'
+    + '<div class="pubf" id="f-pubf-' + k + '"' + (ap.pub ? '' : ' hidden') + '><label for="f-store-' + k + '">' + pl('and', 'Link su Google Play') + pl('ios', 'Link su App Store') + '<span class="req" aria-hidden="true"> *</span><input id="f-store-' + k + '" type="url" inputmode="url" maxlength="300" value="' + esc(ap.store || '') + '" placeholder="' + (ios ? 'https://apps.apple.com/app/...' : 'https://play.google.com/store/apps/details?id=...') + '"><span class="field-note">Compare nella vetrina «Pubblicate» di Esplora. Spunta solo se l\'app ha superato il test chiuso: se non è ancora online verrà tolta dalla vetrina.</span></label></div></div>';
 }
 function profileView(uid, edit) {
   const u = S.users.get(uid) || {}; const ap = u.app || {};
@@ -1985,6 +1984,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); }
   const c = e.target.id && $('#c-' + e.target.id); if (c) c.textContent = e.target.value.length + '/' + e.target.maxLength;
 });
+document.addEventListener('change', e => { const t = e.target; if (t && t.classList && t.classList.contains('pubck')) { const w = $('#f-pubf-' + t.id.slice(6)); if (w) w.hidden = !t.checked; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
 document.addEventListener('submit', async e => {
@@ -2040,7 +2040,7 @@ document.addEventListener('submit', async e => {
       if (n > 0 && new Date(ds + 'T00:00:00').getTime() > Date.now()) { toast('La data di inizio non può essere nel futuro.'); return; }
     }
     for (const k of ks) {
-      const pc = $('#f-pub-' + k), sl = $('#f-store-' + k), sv = (sl && sl.value || '').trim();
+      const pc = $('#f-pub-' + k), sl = $('#f-store-' + k), sv = (pc && pc.checked && sl && sl.value || '').trim();
       if (plOf(k) === 'web') continue;
       if (isI(k)) {
         if (pc && pc.checked && !sv) { toast('Per la vetrina serve il link dell\'App Store (https://apps.apple.com/...)'); return; }
@@ -2062,7 +2062,7 @@ document.addEventListener('submit', async e => {
         /* I paesi richiesti si possono cambiare anche con scambi aperti (gli scambi già avviati restano). */
         { const wsel = $('#f-want-' + k); if (locked && wsel) app.want = wsel.value; }
         const pc = $('#f-pub-' + k), sl = $('#f-store-' + k);
-        if (pc && app.name && !isWeb(app)) { const st =(sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
+        if (pc && app.name && !isWeb(app)) { const st = (pc.checked && sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
         const en = $('#f-extn-' + k);
         if (en && app.name && !isLite(app)) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
         if (prev.prog) app.prog = prev.prog;
