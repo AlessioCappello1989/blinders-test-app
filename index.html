@@ -178,6 +178,11 @@ button.sl{cursor:pointer}
 .plb small{font-weight:500;font-size:12px;color:var(--muted)}
 .plb[aria-pressed="true"]{border-color:var(--accent)}
 .plb:disabled{opacity:.55}
+.rdyban{background:var(--warn);color:var(--accent-ink);font-weight:700;font-size:14px;padding:10px 14px;border-radius:10px}
+.rdy{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:2px solid var(--warn);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.rdy p{margin:0;font-size:14px}
+.rdy .btn{width:100%;min-height:48px;justify-content:center;text-align:center}
+.rdyt{font:700 12px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
 .devs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}.devs legend{padding:0;margin-bottom:6px}
 .approw{display:flex;flex-direction:column;gap:8px}
 .banner{border:1px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:14px;background:color-mix(in srgb,var(--warn) 10%,transparent)}
@@ -476,6 +481,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261204d"></script>
+<script type="module" src="./app.js?v=20261205a"></script>
 </body>
 </html>
