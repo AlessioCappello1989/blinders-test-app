@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261205a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261205b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1404,6 +1404,7 @@ function swapView(id) {
   const mineE = S.myEmail, theirE = S.theirEmail;
   const oLive = appOf(o, aidOf(s, o)), oIos = isLite(oLive), mIos = isLite(appOf(me, aidOf(s, me))), oWeb = isWeb(oLive);
   const oGrp = !!S.theirGroup, mGrp = !!S.myGroup, needMail = (!oGrp && !oIos) || (!mGrp && !mIos), gLoad = S.theirLink === undefined || S.myGroup === undefined;
+  let waitMail = false; /* tocca a me condividere la mia email */
   let waitMe = false; /* tocca a me confermare di aver aggiunto l'altro ai tester: lo evidenzio in cima */
   let step1 = '<div class="step"><h3><span class="k">1</span>' + (oGrp || mGrp || !needMail ? 'Accesso dei tester' : 'Scambio delle email') + '</h3>';
   if (oIos && !gLoad) step1 += '<div class="box mini"><p class="small"><b>' + esc(nameOf(o)) + ' ' + (oWeb ? 'usa un sito web.</b> Apri il suo link dal browser e prova l\'app.' : 'usa TestFlight (iOS).</b> Apri il suo link dal tuo iPhone o iPad, installa TestFlight e poi l\'app.') + ' Non serve scambiarsi email né entrare in gruppi.</p></div>';
@@ -1415,9 +1416,10 @@ function swapView(id) {
     } else if (mineE && theirE) {
       step1 += '<div class="box"><div class="mail"><span class="small muted">La tua</span><code>' + esc(mineE) + '</code></div><div class="mail"><span class="small muted">La sua</span><code>' + esc(theirE) + '</code><button class="btn sm" data-act="copy" data-text="' + esc(theirE) + '">Copia</button></div></div><p class="small muted">Aggiungi la sua email tra i tester della tua app in Play Console e usa il suo link per entrare nel test.</p>';
     } else {
-      step1 += '<div class="epair"><div class="ewho ' + (mineE ? 'ok' : 'no') + '"><span class="ic">' + (mineE ? '✅' : '✉️') + '</span><b>Tu</b><span class="s">' + (mineE ? 'Email condivisa' : 'Da condividere') + '</span></div><div class="ewho no"><span class="ic">⏳</span><b>' + esc(nameOf(o)) + '</b><span class="s">In attesa</span></div></div><p class="erule"><b>Regola:</b> se una delle due email manca, l\'altra non si vede e il test non parte.</p>'
+      if (!mineE && S.priv.email) waitMail = true;
+      step1 += '<div class="epair"><div class="ewho ' + (mineE ? 'ok' : 'no hot') + '"><span class="ic">' + (mineE ? '✅' : '✉️') + '</span><b>Tu</b><span class="s">' + (mineE ? 'Email condivisa' : 'Da condividere') + '</span></div><div class="ewho no"><span class="ic">⏳</span><b>' + esc(nameOf(o)) + '</b><span class="s">In attesa</span></div></div><p class="erule"><b>Regola:</b> se una delle due email manca, l\'altra non si vede e il test non parte.</p>'
         + '<p class="small muted">' + (mineE ? 'Hai condiviso la tua email. Aspetta che lo faccia anche ' + esc(nameOf(o)) + ' per vedere la sua.' : 'Le email si vedono solo quando le condividete entrambi. La sua si sblocca dopo che hai condiviso la tua.') + '</p>';
-      if (!mineE) step1 += S.priv.email ? '<div><button class="btn primary" data-act="shareEmail" data-id="' + esc(id) + '">Condividi la mia email</button></div>' : '<div><button class="btn" data-act="tab" data-tab="profile">Aggiungi la tua email nel profilo</button></div>';
+      if (!mineE) step1 += S.priv.email ? '<div class="rdy"><span class="rdyt">⚠️ Tocca a te</span><p>Condividi la tua email per sbloccare quella di ' + esc(nameOf(o)) + '.</p><button class="btn primary" data-act="shareEmail" data-id="' + esc(id) + '">✉️ Condividi la mia email</button></div>' : '<div><button class="btn" data-act="tab" data-tab="profile">Aggiungi la tua email nel profilo</button></div>';
     }
   }
   if (oGrp) {
@@ -1429,7 +1431,8 @@ function swapView(id) {
     : '<p class="small muted">Aspetta che ' + esc(nameOf(o)) + ' entri nel gruppo Google della tua app. Se il gruppo richiede approvazione, accettalo da Google Gruppi.</p>';
   else if (mIos) step1 += '<p class="small muted">' + (isWeb(appOf(me, aidOf(s, me))) ? 'La tua app è un sito web: ' : 'La tua app è su TestFlight: ') + esc(nameOf(o)) + ' entra dal tuo link pubblico, non devi aggiungere nessuno.</p>';
   else {
-    if (!(s.ready && s.ready[me])) { waitMe = true; step1 += '<div class="rdy"><span class="rdyt">⚠️ Tocca a te</span><p>Quando hai aggiunto la sua email tra i tester della tua app in Play Console, confermalo: solo allora ' + esc(nameOf(o)) + ' potrà installare e avviare il test.</p>' + (mineE && theirE ? '<button class="btn primary" data-act="ready" data-id="' + esc(id) + '">✅ Ho aggiunto la sua email ai tester</button>' : '<button class="btn" disabled aria-disabled="true">✅ Ho aggiunto la sua email ai tester</button>') + '</div>'; }
+    if (!(s.ready && s.ready[me]) && !(mineE && theirE)) step1 += '<div class="box mini"><p class="small">Quando hai aggiunto la sua email tra i tester della tua app in Play Console, confermalo: solo allora ' + esc(nameOf(o)) + ' potrà installare e avviare il test.</p><div><button class="btn" disabled aria-disabled="true">Ho aggiunto la sua email ai tester</button></div></div>';
+    else if (!(s.ready && s.ready[me])) { waitMe = true; step1 += '<div class="rdy"><span class="rdyt">⚠️ Tocca a te</span><p>Quando hai aggiunto la sua email tra i tester della tua app in Play Console, confermalo: solo allora ' + esc(nameOf(o)) + ' potrà installare e avviare il test.</p>' + (mineE && theirE ? '<button class="btn primary" data-act="ready" data-id="' + esc(id) + '">✅ Ho aggiunto la sua email ai tester</button>' : '<button class="btn" disabled aria-disabled="true">✅ Ho aggiunto la sua email ai tester</button>') + '</div>'; }
     else step1 += '<p class="small"><span class="pill ok">✓ Hai aggiunto ' + esc(nameOf(o)) + ' ai tester</span></p>';
   }
   }
@@ -1499,7 +1502,7 @@ function swapView(id) {
     + (S.confirm === id
       ? '<div class="row"><button class="btn primary" data-act="decline" data-id="' + esc(id) + '">Conferma: chiudi scambio</button><button class="btn ghost" data-act="noClose">Non chiudere</button></div>'
       : '<div><button class="btn ghost" data-act="askClose" data-id="' + esc(id) + '">Chiudi scambio</button></div>') + '</div>';
-  return h + (waitMe && s.status === 'active' ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + ' aspetta la tua conferma</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
+  return h + (s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
 }
 
 function authErr(x) {
