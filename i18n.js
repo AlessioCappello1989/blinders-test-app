@@ -296,6 +296,7 @@ const E = {
   'È già online su Google Play': 'It is already live on Google Play', 'È già online su App Store': 'It is already live on the App Store',
   'App ancora in test?': 'App still in testing?', " Lascia tutto com'è e premi ": ' Leave everything as it is and press ',
   "Compare nella vetrina «Pubblicate» di Esplora. Spunta solo se l'app ha superato il test chiuso: se non è ancora online verrà tolta dalla vetrina.": 'It appears in the «Published» showcase in Explore. Tick only if the app has passed the closed test: if it is not live yet it will be removed from the showcase.',
+  'Sviluppatori che aiutano di più': 'Most helpful developers', 'questo mese': 'this month',
   '⚠️ Tocca a te': '⚠️ Your turn', '✉️ Condividi la mia email': '✉️ Share my email', '✅ Ho aggiunto la sua email ai tester': '✅ I added their email to the testers',
   'TestFlight': 'TestFlight', 'Link pubblico TestFlight': 'TestFlight public link', 'Inserisci il link pubblico TestFlight.': 'Enter the TestFlight public link.',
   'Con TestFlight non servono email né gruppi: il tester apre il tuo link, installa TestFlight e prova la tua app. Le build di TestFlight durano 90 giorni.': 'With TestFlight you need no emails or groups: the tester opens your link, installs TestFlight and tries your app. TestFlight builds last 90 days.',

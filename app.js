@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261205c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261206a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -509,7 +509,16 @@ function ownRw() {
   return '<section class="card rwcard"><h3>🌙 <span>Ricompensa per i tuoi tester</span></h3><p class="small muted">Offri Lune a chi completa i 14 giorni di test: le app con la ricompensa più alta compaiono in cima a Esplora.</p>'
     + l.map(a => '<div class="rwrow"><span class="small"><b>' + esc(a.name) + '</b> ' + (rwReward(a) ? '<span class="rwb in">Guadagna +' + rwReward(a) + ' 🌙</span>' : '<span class="muted">Nessuna ricompensa</span>') + '</span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '"><span>Gestione Budget</span></button></div>').join('') + '</section>';
 }
-const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2"><label for="q">Cerca un\'app<input id="q" type="search" value="' + esc(S.q) + '" placeholder="Nome, categoria o sviluppatore"></label>' + countryFilter() + '</div><div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
+/* Sviluppatori che aiutano di più: feedback lasciati questo mese dopo un test completato (si calcola dai feedback già caricati). */
+function topHelpers() {
+  const t0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), c = new Map();
+  S.fb.forEach(f => { if (f.from && (f.at || 0) >= t0 && S.users.get(f.from)) c.set(f.from, (c.get(f.from) || 0) + 1); });
+  const l = [...c].sort((a, b) => b[1] - a[1] || String(nameOf(a[0])).localeCompare(String(nameOf(b[0])))).slice(0, 10);
+  if (!l.length) return '';
+  return '<section class="tophd"><div class="row between"><h3>Sviluppatori che aiutano di più</h3><span class="small muted">questo mese</span></div><div class="topstrip">'
+    + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc((S.users.get(u) || {}).app, 'lg') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(nameOf(u)) + '</span><span class="small muted">' + n + ' test</span></button>').join('') + '</div></section>';
+}
+const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2"><label for="q">Cerca un\'app<input id="q" type="search" value="' + esc(S.q) + '" placeholder="Nome, categoria o sviluppatore"></label>' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
 
 /* Archivio personale: scambi completati nascosti dall'elenco (salvati nel tuo profilo, l'altro non se ne accorge). */
 const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
