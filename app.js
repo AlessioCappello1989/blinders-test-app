@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261206b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261206c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -868,12 +868,13 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261113d',
+  id: '20261206b',
   items: [
-    '🌙 Ricompensa in Lune: chi pubblica un\'app può offrire Lune a chi completa i 14 giorni di test. Imposta la ricompensa da «Gestione Budget», nella scheda della tua app in Esplora o nel Profilo.',
-    '🚀 Più Lune offri, più in alto compari in Esplora: ogni app mostra «Guadagna +N 🌙».',
-    '▶️ Apri applicazione: su Android, dallo scambio apri l\'app che stai testando. Una volta al giorno il test fatto ti dà +5 🌙.',
-    '♾️ Niente più limite di 30 Lune: puoi accumularne quante vuoi, ma puoi offrire solo quelle che hai.'
+    '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
+    '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
+    '🏆 Sviluppatori che aiutano di più: in Esplora trovi chi ha lasciato più feedback questo mese. Tocca un nome per vedere il suo profilo.',
+    '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.',
+    '🧪 Aggiungi un\'app: nel passo 3 il link dello store serve solo se l\'app è già online.'
   ]
 };
 function checkNews() {
