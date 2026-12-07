@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -205,6 +205,13 @@ const moonHeld = u => Math.max(0, moonTotal(u) - ((u && u.moonsSpent) || 0) - mo
 /* In evidenza: Lune impegnate per 7 giorni su un'app in vetrina (raccolta boosts, id uid_idApp). Le Lune non tornano indietro. */
 const BOOST_DAYS = 7, BOOST_MIN = 10;
 const boostOf = (uid, aid) => { const b = (S.boosts || new Map()).get(uid + '_' + aid); return b && b.until > Date.now() ? b : null; };
+/* Classifica delle app in evidenza: più Lune impegnate prima, a parità chi ha attivato prima. others = quelle attive tranne la mia. */
+const boostOthers = key => { const l = []; (S.boosts || new Map()).forEach((b, k) => { if (k !== key && b && b.until > Date.now()) l.push(b); }); return l; };
+const boostPos = (others, tot, at) => 1 + others.filter(o => o.m > tot || (o.m === tot && (o.at || 0) <= at)).length;
+function boostInfo(aid, v) {
+  const key = me + '_' + aid, cur = boostOf(me, aid), oth = boostOthers(key), top = oth.reduce((x, o) => Math.max(x, o.m), 0), tot = (cur ? cur.m : 0) + v;
+  return { cur, top, tot, none: !oth.length, need: top + 1, miss: Math.max(BOOST_MIN, top + 1 - (cur ? cur.m : 0)), pos: boostPos(oth, tot, cur ? (cur.at || 0) : Infinity), first: !!cur && cur.m > top };
+}
 const boostLeft = b => { const m = Math.max(0, b.until - Date.now()), d = Math.floor(m / 864e5), h = Math.floor(m % 864e5 / 36e5); return d > 0 ? d + (d === 1 ? ' giorno e ' : ' giorni e ') + h + (h === 1 ? ' ora' : ' ore') : h + (h === 1 ? ' ora' : ' ore'); };
 const moonBalance = u => Math.max(0, moonHeld(u) - rwReserve());
 const moonSlots = u => Math.floor(((u && u.moonsSpent) || 0) / MOON_COST);
@@ -500,11 +507,11 @@ function reviewItems() {
   }); });
   arr.sort((x, y) => (y.bo ? y.bo.m : 0) - (x.bo ? x.bo.m : 0) || (x.bo && y.bo ? (x.bo.at || 0) - (y.bo.at || 0) : 0) || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
   if (!arr.length) return '<div class="empty"><h3>' + (q ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link di Google Play, la sua app compare qui.') + '</p></div>';
-  return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<span class="bst">🚀 In evidenza</span>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
+  return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<div class="bh"><span class="bst">🚀 In evidenza</span><span class="mn">🌙 ' + x.bo.m + '</span></div>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
     + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + (isIos(x.a) ? '✅ Online su App Store' : '✅ Online su Google Play') + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
     + (x.bo && x.bo.d ? '<p class="bpromo">' + esc(x.bo.d) + '</p>' : '')
     + (x.a.desc ? '<p class="desc">' + esc(x.a.desc) + '</p>' : '')
-    + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
+    + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + boostInfo(x.a.id, 0).pos + 'ª posizione</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
     + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + (isIos(x.a) ? (x.own ? '▶ Vedi su App Store' : '▶ Apri su App Store') : (x.own ? '▶ Vedi su Google Play' : '▶ Apri su Google Play')) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
 }
@@ -881,7 +888,7 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261207b',
+  id: '20261207c',
   items: [
     '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.',
     '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
@@ -1297,12 +1304,19 @@ function closeBoost() { const m = $('#boostm'); if (m) m.remove(); document.remo
 function boostKey(e) { if (e.key === 'Escape') closeBoost(); }
 function openBoost(aid) {
   closeBoost();
-  const u = S.users.get(me) || {}, bal = moonBalance(u), cur = boostOf(me, aid), old = cur && cur.d ? cur.d : '';
+  const u = S.users.get(me) || {}, bal = moonBalance(u), cur = boostOf(me, aid), old = cur && cur.d ? cur.d : '', inf0 = boostInfo(aid, 0);
+  const rk = () => {
+    const v = Math.max(0, Math.floor(+($('#bo-m') || {}).value || 0)), f = boostInfo(aid, v), r = $('#bo-r'), k = $('#bo-rk'), a = $('#bo-af'); if (r) r.textContent = bal - v;
+    if (k) k.innerHTML = '<span>' + (f.cur ? 'Sei in ' + boostInfo(aid, 0).pos + 'ª posizione con ' + f.cur.m + ' 🌙' : 'La tua app non è ancora in evidenza.') + '</span>'
+      + '<span>' + (f.none ? 'Al momento nessun\'altra app è in evidenza: con questo impegno sarai al 1º posto.' : f.first ? 'Sei già al 1º posto.' : f.cur ? 'Per salire al 1º posto servono almeno ' + f.need + ' 🌙 in totale: te ne mancano ' + (f.need - f.cur.m) + '.' : 'Per entrare al 1º posto servono almeno ' + f.need + ' 🌙.') + '</span>';
+    if (a) a.textContent = 'Minimo ' + BOOST_MIN + '. Con questo impegno arrivi a ' + f.tot + ' 🌙 totali: ' + f.pos + 'ª posizione.';
+  };
   const bg = document.createElement('div'); bg.id = 'boostm'; bg.className = 'modal-bg'; bg.dataset.a = aid;
   bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="boost-t"><div class="row between"><h2 id="boost-t">🚀 Metti in evidenza</h2><button type="button" class="btn ghost sm" data-act="boostClose" aria-label="Chiudi">✕</button></div>'
     + '<div class="rnote"><b>Più visibilità per la tua app.</b> Impegna delle Lune: per ' + BOOST_DAYS + ' giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo ' + BOOST_DAYS + ' giorni l\'app torna alla sua posizione normale.</div>'
-    + '<label for="bo-m">Lune da impegnare<input id="bo-m" type="number" inputmode="numeric" min="' + BOOST_MIN + '" step="1" value="' + Math.min(Math.max(BOOST_MIN, 50), Math.max(BOOST_MIN, bal)) + '"></label>'
-    + '<p class="small muted">Minimo ' + BOOST_MIN + '. Più Lune impegni, più in alto vai.</p>'
+    + '<div class="rank" id="bo-rk"></div>'
+    + '<label for="bo-m">Lune da impegnare<input id="bo-m" type="number" inputmode="numeric" min="' + BOOST_MIN + '" step="1" value="' + Math.max(BOOST_MIN, Math.min(inf0.first ? BOOST_MIN : inf0.miss, bal)) + '"></label>'
+    + '<p class="small muted" id="bo-af"></p>'
     + '<label for="bo-d">Breve descrizione<textarea id="bo-d" rows="2" maxlength="100" placeholder="Es. Appunti con disegni a mano libera, senza pubblicità.">' + esc(old) + '</textarea></label>'
     + '<div class="row between"><span class="small">Lune disponibili</span><b>' + bal + '</b></div>'
     + '<div class="row between"><span class="small">Dopo l\'impegno</span><b id="bo-r"></b></div>'
@@ -1311,9 +1325,8 @@ function openBoost(aid) {
     + '<button type="button" class="btn gold" data-act="boostGo">🚀 Conferma e impegna le Lune</button>'
     + '<button type="button" class="btn" data-act="boostClose">Annulla</button></div>';
   bg.addEventListener('click', e => { if (e.target === bg) closeBoost(); });
-  bg.addEventListener('input', () => { const v = Math.floor(+($('#bo-m') || {}).value || 0); const r = $('#bo-r'); if (r) r.textContent = bal - v; });
-  document.body.appendChild(bg); document.addEventListener('keydown', boostKey);
-  const r = $('#bo-r'); if (r) r.textContent = bal - Math.floor(+$('#bo-m').value || 0);
+  bg.addEventListener('input', rk);
+  document.body.appendChild(bg); document.addEventListener('keydown', boostKey); rk();
   const mi = $('#bo-m'); if (mi) mi.focus();
 }
 async function boostGo() {

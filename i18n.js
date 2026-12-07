@@ -303,6 +303,8 @@ const E = {
   '🚀 In evidenza': '🚀 Featured', '🚀 Metti in evidenza': '🚀 Boost your app', '➕ Aggiungi altre Lune': '➕ Add more Moons',
   'Più visibilità per la tua app.': 'More visibility for your app.',
   'Impegna delle Lune: per 7 giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo 7 giorni l\'app torna alla sua posizione normale.': 'Commit some Moons: for 7 days your app stays at the top of Reviews with the «Featured» badge. Committed Moons are not returned. After 7 days the app goes back to its normal position.',
+  'La tua app non è ancora in evidenza.': 'Your app is not featured yet.', 'Sei già al 1º posto.': 'You are already in 1st place.',
+  'Al momento nessun\'altra app è in evidenza: con questo impegno sarai al 1º posto.': 'No other app is featured right now: with this commitment you will be in 1st place.',
   'Lune da impegnare': 'Moons to commit', 'Minimo 10. Più Lune impegni, più in alto vai.': 'Minimum 10. The more Moons you commit, the higher you go.',
   'Breve descrizione': 'Short description', 'Es. Appunti con disegni a mano libera, senza pubblicità.': 'E.g. Notes with freehand drawings, no ads.',
   'Lune disponibili': 'Available Moons', 'Dopo l\'impegno': 'After committing', '⚠️ Le Lune impegnate andranno perse.': '⚠️ Committed Moons will be lost.',
@@ -404,8 +406,13 @@ const E = {
 
 const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 /* Modelli con parti variabili: {} = testo qualsiasi (viene tradotto a sua volta). */
+const ORD = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 const P = [
-  [/^🚀 In evidenza ancora (.+) · (\d+) 🌙 impegnate$/, (m) => '🚀 Featured for another ' + m[1].replace(/ giorni/g, ' days').replace(/ giorno/g, ' day').replace(/ ore/g, ' hours').replace(/ ora/g, ' hour').replace(' e ', ' and ') + ' · ' + m[2] + ' 🌙 committed'],
+  [/^🚀 In evidenza ancora (.+) · (\d+) 🌙 impegnate · (\d+)ª posizione$/, (m) => '🚀 Featured for another ' + m[1].replace(/ giorni/g, ' days').replace(/ giorno/g, ' day').replace(/ ore/g, ' hours').replace(/ ora/g, ' hour').replace(' e ', ' and ') + ' · ' + m[2] + ' 🌙 committed · ' + ORD(+m[3]) + ' place'],
+  [/^Sei in (\d+)ª posizione con (\d+) 🌙$/, (m) => 'You are in ' + ORD(+m[1]) + ' place with ' + m[2] + ' 🌙'],
+  [/^Per salire al 1º posto servono almeno (\d+) 🌙 in totale: te ne mancano (\d+)\.$/, (m) => 'To reach 1st place you need at least ' + m[1] + ' 🌙 in total: ' + m[2] + ' more.'],
+  [/^Per entrare al 1º posto servono almeno (\d+) 🌙\.$/, (m) => 'To enter 1st place you need at least ' + m[1] + ' 🌙.'],
+  [/^Minimo 10\. Con questo impegno arrivi a (\d+) 🌙 totali: (\d+)ª posizione\.$/, (m) => 'Minimum 10. With this commitment you reach ' + m[1] + ' 🌙 in total: ' + ORD(+m[2]) + ' place.'],
   [/^Guadagna \+(\d+) 🌙$/, (m) => 'Earn +' + m[1] + ' 🌙'],
   [/^Ricompensa impostata: (\d+) Lune per tester$/, (m) => 'Reward set: ' + m[1] + ' Moons per tester'],
   [/^La ricompensa massima è (\d+) Lune per tester\.$/, (m) => 'The maximum reward is ' + m[1] + ' Moons per tester.'],
