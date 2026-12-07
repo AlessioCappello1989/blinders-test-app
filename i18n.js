@@ -299,6 +299,16 @@ const E = {
   '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.': '🍎 iOS and 🌐 Web: you can now swap tests for iOS apps (TestFlight) and for sites and web apps (PWA) too. The public link is enough, no emails or groups.',
   '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.': '📱 Devices: in your Profile choose which devices you can test with, so in Explore you only see the apps you can really try.',
   '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.': '🏆 Who helps the most: in Explore you find who has the most open swaps already started this month. Tap a name to see their profile.',
+  '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.': '🚀 Featured: in Reviews you can commit Moons to put your app at the top for 7 days, with a short description. Then it goes back to its normal position.',
+  '🚀 In evidenza': '🚀 Featured', '🚀 Metti in evidenza': '🚀 Boost your app', '➕ Aggiungi altre Lune': '➕ Add more Moons',
+  'Più visibilità per la tua app.': 'More visibility for your app.',
+  'Impegna delle Lune: per 7 giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo 7 giorni l\'app torna alla sua posizione normale.': 'Commit some Moons: for 7 days your app stays at the top of Reviews with the «Featured» badge. Committed Moons are not returned. After 7 days the app goes back to its normal position.',
+  'Lune da impegnare': 'Moons to commit', 'Minimo 10. Più Lune impegni, più in alto vai.': 'Minimum 10. The more Moons you commit, the higher you go.',
+  'Breve descrizione': 'Short description', 'Es. Appunti con disegni a mano libera, senza pubblicità.': 'E.g. Notes with freehand drawings, no ads.',
+  'Lune disponibili': 'Available Moons', 'Dopo l\'impegno': 'After committing', '⚠️ Le Lune impegnate andranno perse.': '⚠️ Committed Moons will be lost.',
+  '🚀 Conferma e impegna le Lune': '🚀 Confirm and commit the Moons',
+  'App in evidenza per 7 giorni!': 'App featured for 7 days!', 'Impegna almeno 10 Lune.': 'Commit at least 10 Moons.', 'Non hai abbastanza Lune.': 'You do not have enough Moons.',
+  'Scrivi una breve descrizione.': 'Write a short description.', 'App non trovata in vetrina.': 'App not found in the showcase.', 'Non riuscito: riprova tra poco.': 'Failed: try again shortly.',
   '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.': '⚠️ Clearer next step: in swaps, when it is your turn to share your email or confirm you added the tester, you see it highlighted right away.',
   "🧪 Aggiungi un'app: nel passo 3 il link dello store serve solo se l'app è già online.": '🧪 Add an app: in step 3 the store link is only needed if the app is already live.',
   'Sviluppatori che aiutano di più': 'Most helpful developers', 'questo mese': 'this month', '🏆 Chi aiuta di più': '🏆 Who helps the most',
@@ -395,6 +405,7 @@ const E = {
 const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 /* Modelli con parti variabili: {} = testo qualsiasi (viene tradotto a sua volta). */
 const P = [
+  [/^🚀 In evidenza ancora (.+) · (\d+) 🌙 impegnate$/, (m) => '🚀 Featured for another ' + m[1].replace(/ giorni/g, ' days').replace(/ giorno/g, ' day').replace(/ ore/g, ' hours').replace(/ ora/g, ' hour').replace(' e ', ' and ') + ' · ' + m[2] + ' 🌙 committed'],
   [/^Guadagna \+(\d+) 🌙$/, (m) => 'Earn +' + m[1] + ' 🌙'],
   [/^Ricompensa impostata: (\d+) Lune per tester$/, (m) => 'Reward set: ' + m[1] + ' Moons per tester'],
   [/^La ricompensa massima è (\d+) Lune per tester\.$/, (m) => 'The maximum reward is ' + m[1] + ' Moons per tester.'],

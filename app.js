@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -200,7 +200,12 @@ function joinRank(id) {
 }
 const welcomeKey = () => 'ironblind-welcome-' + me;
 /* Nessun tetto alle Lune. moonHeld = Lune che possiedi; moonBalance = quelle libere, cioè senza le Lune promesse come ricompensa. */
-const moonHeld = u => Math.max(0, moonTotal(u) - ((u && u.moonsSpent) || 0) - moonsOutOf(u));
+const moonsBoostOf = u => Math.max(0, Math.floor(+(u && u.moonsBoost) || 0));
+const moonHeld = u => Math.max(0, moonTotal(u) - ((u && u.moonsSpent) || 0) - moonsOutOf(u) - moonsBoostOf(u));
+/* In evidenza: Lune impegnate per 7 giorni su un'app in vetrina (raccolta boosts, id uid_idApp). Le Lune non tornano indietro. */
+const BOOST_DAYS = 7, BOOST_MIN = 10;
+const boostOf = (uid, aid) => { const b = (S.boosts || new Map()).get(uid + '_' + aid); return b && b.until > Date.now() ? b : null; };
+const boostLeft = b => { const m = Math.max(0, b.until - Date.now()), d = Math.floor(m / 864e5), h = Math.floor(m % 864e5 / 36e5); return d > 0 ? d + (d === 1 ? ' giorno e ' : ' giorni e ') + h + (h === 1 ? ' ora' : ' ore') : h + (h === 1 ? ' ora' : ' ore'); };
 const moonBalance = u => Math.max(0, moonHeld(u) - rwReserve());
 const moonSlots = u => Math.floor(((u && u.moonsSpent) || 0) / MOON_COST);
 const markers = u => ((u && u.spent) || []).filter(x => x === '#').length;
@@ -318,11 +323,11 @@ function ruleProbe(d, o) {
     if (d.extra) { const ks = Object.keys(d.extra); for (const k of ks) { if (['x1', 'x2', 'x3'].indexOf(k) < 0) return 'chiave extra ' + k; r = chkApp(d.extra[k], 'app ' + k); if (r) return r; } }
     if (d.spent && (!Array.isArray(d.spent) || d.spent.length > 100)) return 'spent';
     const num = (k, max, mod) => { const v = g(d[k], 0); return isI(v) && v >= 0 && v <= max && (!mod || v % mod === 0) ? '' : k + '=' + v; };
-    for (const [k, mx, md] of [['moons', 100000], ['moonsSpent', 1e15, 20], ['moonsRw', 1e7], ['moonsOut', 1e7], ['moonsInv', 300, 100], ['moonsOpen', 1e6, 5]]) { r = num(k, mx, md); if (r) return r; }
+    for (const [k, mx, md] of [['moons', 100000], ['moonsSpent', 1e15, 20], ['moonsRw', 1e7], ['moonsOut', 1e7], ['moonsInv', 300, 100], ['moonsOpen', 1e6, 5], ['moonsBoost', 1e9]]) { r = num(k, mx, md); if (r) return r; }
     if (d.opens && (typeof d.opens !== 'object' || Object.keys(d.opens).length > 200)) return 'opens>200';
     if (d.seen) { const s = d.seen; if (Object.keys(s).some(k => ['at', 'since', 'days'].indexOf(k) < 0)) return 'seen: campo extra'; if (!isI(s.at) || !isI(s.since) || !Array.isArray(s.days) || s.days.length > 40) return 'seen'; }
     if ([0, 20].indexOf(g(d.bonus, 0)) < 0) return 'bonus=' + d.bonus;
-    for (const k of ['moons', 'moonsSpent', 'moonsRw', 'moonsOpen', 'moonsInv', 'moonsOut', 'bonus']) if (g(d[k], 0) < g(o[k], 0)) return k + ' più basso di quello salvato (' + g(d[k], 0) + '<' + g(o[k], 0) + ')';
+    for (const k of ['moons', 'moonsSpent', 'moonsRw', 'moonsOpen', 'moonsInv', 'moonsOut', 'moonsBoost', 'bonus']) if (g(d[k], 0) < g(o[k], 0)) return k + ' più basso di quello salvato (' + g(d[k], 0) + '<' + g(o[k], 0) + ')';
   } catch (x) { return 'controllo: ' + x.message; }
   return '';
 }
@@ -491,13 +496,15 @@ function reviewItems() {
   S.users.forEach((u, id) => { if (!u || !u.nick) return; pubAppsOf(id).forEach(a => {
     if (!isPubApp(id, a)) return;
     if (q && (a.name + ' ' + u.nick + ' ' + (a.cat || '')).toLowerCase().indexOf(q) < 0) return;
-    arr.push({ id, u, a, own: id === me });
+    arr.push({ id, u, a, own: id === me, bo: boostOf(id, a.id) });
   }); });
-  arr.sort((x, y) => (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
+  arr.sort((x, y) => (y.bo ? y.bo.m : 0) - (x.bo ? x.bo.m : 0) || (x.bo && y.bo ? (x.bo.at || 0) - (y.bo.at || 0) : 0) || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
   if (!arr.length) return '<div class="empty"><h3>' + (q ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link di Google Play, la sua app compare qui.') + '</p></div>';
-  return arr.map(x => '<article class="card app"><div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
+  return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<span class="bst">🚀 In evidenza</span>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
     + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + (isIos(x.a) ? '✅ Online su App Store' : '✅ Online su Google Play') + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
+    + (x.bo && x.bo.d ? '<p class="bpromo">' + esc(x.bo.d) + '</p>' : '')
     + (x.a.desc ? '<p class="desc">' + esc(x.a.desc) + '</p>' : '')
+    + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
     + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + (isIos(x.a) ? (x.own ? '▶ Vedi su App Store' : '▶ Apri su App Store') : (x.own ? '▶ Vedi su Google Play' : '▶ Apri su Google Play')) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
 }
@@ -874,13 +881,13 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261206b',
+  id: '20261207b',
   items: [
+    '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.',
     '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
     '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
     '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.',
-    '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.',
-    '🧪 Aggiungi un\'app: nel passo 3 il link dello store serve solo se l\'app è già online.'
+    '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.'
   ]
 };
 function checkNews() {
@@ -1285,6 +1292,43 @@ function openSlot() {
   document.body.appendChild(bg); document.addEventListener('keydown', slotKey);
   const cb = bg.querySelector('[data-act="slotClose"]'); if (cb) cb.focus();
 }
+/* ---------- In evidenza: Lune impegnate per 7 giorni ---------- */
+function closeBoost() { const m = $('#boostm'); if (m) m.remove(); document.removeEventListener('keydown', boostKey); }
+function boostKey(e) { if (e.key === 'Escape') closeBoost(); }
+function openBoost(aid) {
+  closeBoost();
+  const u = S.users.get(me) || {}, bal = moonBalance(u), cur = boostOf(me, aid), old = cur && cur.d ? cur.d : '';
+  const bg = document.createElement('div'); bg.id = 'boostm'; bg.className = 'modal-bg'; bg.dataset.a = aid;
+  bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="boost-t"><div class="row between"><h2 id="boost-t">🚀 Metti in evidenza</h2><button type="button" class="btn ghost sm" data-act="boostClose" aria-label="Chiudi">✕</button></div>'
+    + '<div class="rnote"><b>Più visibilità per la tua app.</b> Impegna delle Lune: per ' + BOOST_DAYS + ' giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo ' + BOOST_DAYS + ' giorni l\'app torna alla sua posizione normale.</div>'
+    + '<label for="bo-m">Lune da impegnare<input id="bo-m" type="number" inputmode="numeric" min="' + BOOST_MIN + '" step="1" value="' + Math.min(Math.max(BOOST_MIN, 50), Math.max(BOOST_MIN, bal)) + '"></label>'
+    + '<p class="small muted">Minimo ' + BOOST_MIN + '. Più Lune impegni, più in alto vai.</p>'
+    + '<label for="bo-d">Breve descrizione<textarea id="bo-d" rows="2" maxlength="100" placeholder="Es. Appunti con disegni a mano libera, senza pubblicità.">' + esc(old) + '</textarea></label>'
+    + '<div class="row between"><span class="small">Lune disponibili</span><b>' + bal + '</b></div>'
+    + '<div class="row between"><span class="small">Dopo l\'impegno</span><b id="bo-r"></b></div>'
+    + '<div class="rwarn"><b>⚠️ Le Lune impegnate andranno perse.</b></div>'
+    + '<div id="bo-e" class="small" role="alert"></div>'
+    + '<button type="button" class="btn gold" data-act="boostGo">🚀 Conferma e impegna le Lune</button>'
+    + '<button type="button" class="btn" data-act="boostClose">Annulla</button></div>';
+  bg.addEventListener('click', e => { if (e.target === bg) closeBoost(); });
+  bg.addEventListener('input', () => { const v = Math.floor(+($('#bo-m') || {}).value || 0); const r = $('#bo-r'); if (r) r.textContent = bal - v; });
+  document.body.appendChild(bg); document.addEventListener('keydown', boostKey);
+  const r = $('#bo-r'); if (r) r.textContent = bal - Math.floor(+$('#bo-m').value || 0);
+  const mi = $('#bo-m'); if (mi) mi.focus();
+}
+async function boostGo() {
+  const bg = $('#boostm'); if (!bg) return; const aid = bg.dataset.a, u = S.users.get(me); const er = t => { const e = $('#bo-e'); if (e) e.textContent = t; };
+  if (!u || !pubAppsOf(me).some(a => a.id === aid)) { er('App non trovata in vetrina.'); return; }
+  const v = Math.floor(+$('#bo-m').value || 0), d = $('#bo-d').value.trim().slice(0, 100);
+  if (v < BOOST_MIN) { er('Impegna almeno ' + BOOST_MIN + ' Lune.'); return; }
+  if (v > moonBalance(u)) { er('Non hai abbastanza Lune.'); return; }
+  if (!d) { er('Scrivi una breve descrizione.'); return; }
+  const cur = boostOf(me, aid), bt = writeBatch(db);
+  bt.set(doc(db, 'boosts', me + '_' + aid), { uid: me, id: aid, m: (cur ? cur.m : 0) + v, until: Date.now() + BOOST_DAYS * 864e5, d, at: cur ? (cur.at || Date.now()) : Date.now() });
+  bt.update(doc(db, 'users', me), { moonsBoost: moonsBoostOf(u) + v, moons: moonBase(u) });
+  try { await bt.commit(); } catch (e) { er('Non riuscito: riprova tra poco.'); throw e; }
+  closeBoost(); toast('App in evidenza per ' + BOOST_DAYS + ' giorni!');
+}
 /* Aggiunge uno slot pagato all'utente e toglie la sua richiesta, se c'è. */
 async function grantSlot(uid) {
   const cur = await getDoc(doc(db, 'paid', uid)); const n = Math.min(MAX_EXTRA, ((cur.exists() && cur.data().slots) || 0) + 1);
@@ -1365,6 +1409,7 @@ async function deleteAccount() {
     // 4. Elimina profilo, dati privati e account.
     try { await deleteDoc(doc(db, 'slotRequests', me)); await deleteDoc(doc(db, 'paid', me)); } catch (e) { /* nessuna richiesta da togliere */ }
     for (const a of keptOf(me)) { try { await deleteDoc(doc(db, 'showcase', me + '_' + a.id)); } catch (e) { /* già tolta */ } }
+    for (const k of Array.from((S.boosts || new Map()).keys())) if (k.indexOf(me + '_') === 0) { try { await deleteDoc(doc(db, 'boosts', k)); } catch (e) { /* già tolta */ } }
     try { await deleteDoc(doc(db, 'refs', me)); } catch (e) { /* nessun invito da togliere */ }
     try { await deleteDoc(doc(db, 'push', me)); } catch (e) { /* nessun promemoria da togliere */ }
     try { await deleteDoc(doc(db, 'reads', me)); } catch (e) { /* nessuna lettura da togliere */ }
@@ -1711,6 +1756,9 @@ document.addEventListener('click', async e => {
       render(true); return;
     }
     if (act === 'slotClose') { closeSlot(); return; }
+    if (act === 'boostOpen') { openBoost(b.dataset.a); return; }
+    if (act === 'boostClose') { closeBoost(); return; }
+    if (act === 'boostGo') { await boostGo(); return; }
     if (act === 'askClear') { S.confirmC = b.dataset.k; S.sheet = { k: b.dataset.k, step: 3 }; render(true); return; }
     if (act === 'noClear') { S.confirmC = null; render(true); return; }
     if (act === 'askConclude') { S.confirmK = b.dataset.k; S.sheet = { k: b.dataset.k, step: 3 }; render(true); return; }
@@ -2109,6 +2157,7 @@ document.addEventListener('submit', async e => {
       if (old.arch) data.arch = old.arch;
       if (old.testing) data.testing = old.testing;
       if (old.moonsSpent) data.moonsSpent = old.moonsSpent;
+      if (old.moonsBoost) data.moonsBoost = old.moonsBoost;
       try { await setDoc(doc(db, 'users', me), data); } catch (e) {
         let w = ruleProbe(data, old);
         /* Se in locale tutto torna, confronto con il documento vero sul server (potrebbe essere più avanti di quello in memoria). */
@@ -2156,6 +2205,7 @@ function startData() {
   dataUnsubs.push(onSnapshot(doc(db, 'slotRequests', me), sn => { S.slotReq = sn.exists() ? sn.data() : null; render(); }, () => { S.slotReq = null; }));
   if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'slotRequests'), sn => { S.reqs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reqs = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'showcase'), sn => { S.showcase = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.showcase = new Map(); }));
+  dataUnsubs.push(onSnapshot(collection(db, 'boosts'), sn => { S.boosts = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.boosts = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'hidden'), sn => { S.hidden = new Set(sn.docs.map(d => d.id)); render(); }, () => { S.hidden = new Set(); }));
   if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'reports'), sn => { S.reports = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reports = new Map(); }));
   dataUnsubs.push(onSnapshot(doc(db, 'refs', me), sn => { S.myRef = sn.exists() ? sn.data() : null; }, () => { S.myRef = null; }));
