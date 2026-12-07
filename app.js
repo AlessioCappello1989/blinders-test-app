@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261206d';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -509,7 +509,7 @@ function ownRw() {
   return '<section class="card rwcard"><h3>🌙 <span>Ricompensa per i tuoi tester</span></h3><p class="small muted">Offri Lune a chi completa i 14 giorni di test: le app con la ricompensa più alta compaiono in cima a Esplora.</p>'
     + l.map(a => '<div class="rwrow"><span class="small"><b>' + esc(a.name) + '</b> ' + (rwReward(a) ? '<span class="rwb in">Guadagna +' + rwReward(a) + ' 🌙</span>' : '<span class="muted">Nessuna ricompensa</span>') + '</span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '"><span>Gestione Budget</span></button></div>').join('') + '</section>';
 }
-/* Sviluppatori che aiutano di più: feedback lasciati questo mese dopo un test completato (si calcola dai feedback già caricati). */
+/* Chi aiuta di più: chi ha più scambi aperti e già avviati, nel mese in corso. Si ricalcola a ogni apertura, quindi si aggiorna di giorno in giorno. */
 /* Per la fila uso l'app che sta facendo i test (non quella già in vetrina): prima con icona, poi qualunque, poi una pubblicata. */
 function topApp(uid) {
   const l = appsOf(uid), t = l.filter(a => !isPubApp(uid, a));
@@ -517,12 +517,17 @@ function topApp(uid) {
 }
 function topHelpers() {
   const t0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), c = new Map();
-  S.fb.forEach(f => { if (f.from && (f.at || 0) >= t0 && S.users.get(f.from)) c.set(f.from, (c.get(f.from) || 0) + 1); });
+  /* Scambi aperti con il test già avviato (campo pubblico `testing`, aggiornato ogni volta che l'utente apre l'app). Conta solo chi ha usato l'app nel mese in corso. */
+  S.users.forEach((u, id) => {
+    if (!u || !u.nick) return;
+    const n = id === me ? Math.min(100, myTesting()) : Math.min(100, Math.max(0, Math.floor(+u.testing || 0)));
+    if (n > 0 && (id === me || ((u.seen && u.seen.at) || 0) >= t0)) c.set(id, n);
+  });
   const l = [...c].sort((a, b) => b[1] - a[1] || String(nameOf(a[0])).localeCompare(String(nameOf(b[0])))).slice(0, 10);
   if (!l.length) return '';
   const mese = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'][new Date().getMonth()];
   return '<section class="tophd card"><div class="row between"><h3>🏆 Chi aiuta di più</h3><span class="topmo">' + mese + '</span></div><div class="topstrip">'
-    + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(nameOf(u)) + '</span><span class="small muted">' + n + ' test</span></button>').join('') + '</div></section>';
+    + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(nameOf(u)) + '</span><span class="small muted">' + n + (n === 1 ? ' scambio' : ' scambi') + '</span></button>').join('') + '</div></section>';
 }
 const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2"><label for="q">Cerca un\'app<input id="q" type="search" value="' + esc(S.q) + '" placeholder="Nome, categoria o sviluppatore"></label>' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
 
@@ -873,7 +878,7 @@ const NEWS = {
   items: [
     '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
     '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
-    '🏆 Sviluppatori che aiutano di più: in Esplora trovi chi ha lasciato più feedback questo mese. Tocca un nome per vedere il suo profilo.',
+    '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.',
     '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.',
     '🧪 Aggiungi un\'app: nel passo 3 il link dello store serve solo se l\'app è già online.'
   ]
