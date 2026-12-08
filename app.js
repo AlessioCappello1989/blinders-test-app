@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261207c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261208a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -547,6 +547,26 @@ const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2
 
 /* Archivio personale: scambi completati nascosti dall'elenco (salvati nel tuo profilo, l'altro non se ne accorge). */
 const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
+/* Preparazione del test (prima che parta): cosa tocca a me e se il mio test è bloccato. Si ricava dai dati dello scambio, senza leggere le email. */
+function prepState(s) {
+  if (s.status !== 'active' || isDone(s) || elapsed(s, me) !== null) return null;
+  const o = s.a === me ? s.b : s.a, oA = appOf(o, aidOf(s, o)) || {}, mA = appOf(me, aidOf(s, me)) || {};
+  const oL = isLite(oA), mL = isLite(mA), oG = !oL && oA.acc === 'group', mG = !mL && mA.acc === 'group';
+  const mail = k => !!(s.mail && s.mail[k]), rd = k => !!(s.ready && s.ready[k]), jn = !!(s.joined && s.joined[me]);
+  const needMail = (!oG && !oL) || (!mG && !mL);
+  let task = '';
+  if (oG && !jn) task = 'group';
+  else if (needMail && !mail(me) && !rd(o)) task = 'mail';
+  else if (!mL && !mG && !rd(me) && ((mail(me) && mail(o)) || rd(o))) task = 'ready';
+  return { o, task, blocked: !(oL || (oG ? jn : rd(o))) };
+}
+function prepLine(p) {
+  const n = esc(nameOf(p.o));
+  if (p.task === 'mail') return '<div class="state or">✉️ Tocca a te: condividi la tua email</div>';
+  if (p.task === 'ready') return '<div class="state or">✅ Tocca a te: conferma di aver aggiunto ' + n + ' ai tester</div>';
+  if (p.task === 'group') return '<div class="state or">👥 Tocca a te: entra nel gruppo Google di ' + n + '</div>';
+  return p.blocked ? '<div class="state wait">⏳ In attesa di ' + n + '</div>' : '';
+}
 function swapCard(s, arch) {
   const o = s.a === me ? s.b : s.a; const el = elapsed(s, me);
   const oa = (s.apps && s.apps[o] && s.apps[o].name) || 'la sua app', ma = (s.apps && s.apps[me] && s.apps[me].name) || 'la tua app';
@@ -554,9 +574,10 @@ function swapCard(s, arch) {
     + '<div class="mini' + xcls(aidOf(s, o)) + '"><span class="small muted mono">TU TESTI</span><div class="row between"><b>' + esc(oa) + '</b>' + xtag(aidOf(s, o)) + '</div></div>'
     + '<div class="mini' + xcls(aidOf(s, me)) + '"><span class="small muted mono">LUI TESTA</span><div class="row between"><b>' + esc(ma) + '</b>' + xtag(aidOf(s, me)) + '</div></div>'
     + (unreadOf(s).length ? '<div class="row">' + unreadOf(s).map(l => '<span class="pill warn">' + l + '</span>').join('') + '</div>' : '');
-  if (s.status === 'active' && !isDone(s)) h += tracker(el) + '<p class="small muted mono">' + esc(dayLabel(el)) + '</p>' + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
+  const pr = prepState(s), pl = pr ? prepLine(pr) : '';
+  if (s.status === 'active' && !isDone(s)) h += tracker(el) + (pl || '<p class="small muted mono">' + esc(dayLabel(el)) + '</p>') + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
   if (s.status === 'proposed' && s.b === me) h += '<div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(s.id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(s.id) + '">Rifiuta</button></div>';
-  else h += '<div class="row"><button class="btn" data-act="swap" data-id="' + esc(s.id) + '">Apri</button>'
+  else h += '<div class="row">' + (pr && pr.task === 'mail' ? '<button class="btn or" data-act="shareEmail" data-id="' + esc(s.id) + '">✉️ Condividi email</button>' : '') + '<button class="btn" data-act="swap" data-id="' + esc(s.id) + '">Apri</button>'
     + (isDone(s) ? '<button class="btn ghost" data-act="' + (arch ? 'unarchive' : 'archive') + '" data-id="' + esc(s.id) + '">' + (arch ? 'Ripristina' : 'Archivia') + '</button>' : '') + '</div>';
   return h + '</article>';
 }
@@ -574,9 +595,10 @@ function swapsView() {
   /* In corso: filtro per il test di oggi (registrato con «Apri applicazione»). Si azzera da solo a ogni nuova giornata. */
   const prog = all.filter(s => s.status === 'active' && !isDone(s));
   if (S.swapTf === undefined) S.swapTf = getTf();
-  const tf = S.swapTf === 'todo' || S.swapTf === 'done' ? S.swapTf : '';
-  const nDone = prog.filter(testedToday).length, shown = tf === 'todo' ? prog.filter(s => !testedToday(s)) : tf === 'done' ? prog.filter(testedToday) : prog;
-  const tfBar = prog.length ? '<div class="seg" role="tablist" aria-label="Filtra per test di oggi">' + [['', 'Tutti', prog.length], ['todo', 'Da testare', prog.length - nDone], ['done', 'Testati', nDone]].map(x => '<button type="button" role="tab" aria-selected="' + (tf === x[0]) + '" class="' + (tf === x[0] ? 'on' : '') + '" data-act="swaptf" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + x[2] + '</span></button>').join('') + '</div>' : '';
+  const isBlk = s => { const p = prepState(s); return !!(p && p.blocked); }, nPrep = prog.filter(isBlk).length, ready = prog.filter(s => !isBlk(s));
+  const tf = S.swapTf === 'todo' || S.swapTf === 'done' || (S.swapTf === 'prep' && nPrep) ? S.swapTf : '';
+  const nDone = ready.filter(testedToday).length, shown = tf === 'prep' ? prog.filter(isBlk) : tf === 'todo' ? ready.filter(s => !testedToday(s)) : tf === 'done' ? ready.filter(testedToday) : prog;
+  const tfBar = prog.length ? '<div class="seg" role="tablist" aria-label="Filtra per test di oggi">' + [['', 'Tutti', prog.length]].concat(nPrep ? [['prep', 'Da preparare', nPrep]] : [], [['todo', 'Da testare', ready.length - nDone], ['done', 'Testati', nDone]]).map(x => '<button type="button" role="tab" aria-selected="' + (tf === x[0]) + '" class="' + (tf === x[0] ? 'on' : '') + '" data-act="swaptf" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + x[2] + '</span></button>').join('') + '</div>' : '';
   const inCorso = prog.length ? '<section class="stack"><h2>In corso</h2>' + tfBar + (shown.length ? shown.map(x => swapCard(x)).join('') : '<p class="muted">' + (tf === 'todo' ? 'Hai testato tutto per oggi.' : 'Nessun test registrato oggi.') + '</p>') + '</section>' : '';
   /* Filtro per sezione: In corso / Richieste ricevute / Richieste inviate / Completati. */
   const recv = all.filter(s => s.status === 'proposed' && s.b === me), sent = all.filter(s => s.status === 'proposed' && s.a === me), ended = all.filter(isDone);
@@ -888,13 +910,13 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261207c',
+  id: '20261208a',
   items: [
     '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.',
     '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
     '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
     '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.',
-    '⚠️ Più chiaro cosa fare: negli scambi, quando tocca a te condividere la tua email o confermare di aver aggiunto il tester, lo vedi subito in evidenza.'
+    '⚠️ Scambi più chiari: il nuovo filtro «Da preparare» raccoglie i test che non possono ancora partire, e ogni scheda dice se tocca a te (email, conferma) o se aspetti l\'altro.'
   ]
 };
 function checkNews() {

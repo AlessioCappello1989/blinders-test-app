@@ -300,6 +300,8 @@ const E = {
   '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.': '📱 Devices: in your Profile choose which devices you can test with, so in Explore you only see the apps you can really try.',
   '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.': '🏆 Who helps the most: in Explore you find who has the most open swaps already started this month. Tap a name to see their profile.',
   '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.': '🚀 Featured: in Reviews you can commit Moons to put your app at the top for 7 days, with a short description. Then it goes back to its normal position.',
+  '⚠️ Scambi più chiari: il nuovo filtro «Da preparare» raccoglie i test che non possono ancora partire, e ogni scheda dice se tocca a te (email, conferma) o se aspetti l\'altro.': '⚠️ Clearer swaps: the new «To prepare» filter collects the tests that cannot start yet, and each card tells you whether it is your turn (email, confirmation) or you are waiting for the other person.',
+  'Da preparare': 'To prepare', '✉️ Tocca a te: condividi la tua email': '✉️ Your turn: share your email', '✉️ Condividi email': '✉️ Share email',
   '🚀 In evidenza': '🚀 Featured', '🚀 Metti in evidenza': '🚀 Boost your app', '➕ Aggiungi altre Lune': '➕ Add more Moons',
   'Più visibilità per la tua app.': 'More visibility for your app.',
   'Impegna delle Lune: per 7 giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo 7 giorni l\'app torna alla sua posizione normale.': 'Commit some Moons: for 7 days your app stays at the top of Reviews with the «Featured» badge. Committed Moons are not returned. After 7 days the app goes back to its normal position.',
@@ -408,6 +410,9 @@ const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 /* Modelli con parti variabili: {} = testo qualsiasi (viene tradotto a sua volta). */
 const ORD = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 const P = [
+  [/^✅ Tocca a te: conferma di aver aggiunto (.+) ai tester$/, (m) => '✅ Your turn: confirm you added ' + m[1] + ' as a tester'],
+  [/^👥 Tocca a te: entra nel gruppo Google di (.+)$/, (m) => '👥 Your turn: join ' + m[1] + '\'s Google group'],
+  [/^⏳ In attesa di (.+)$/, (m) => '⏳ Waiting for ' + m[1]],
   [/^🚀 In evidenza ancora (.+) · (\d+) 🌙 impegnate · (\d+)ª posizione$/, (m) => '🚀 Featured for another ' + m[1].replace(/ giorni/g, ' days').replace(/ giorno/g, ' day').replace(/ ore/g, ' hours').replace(/ ora/g, ' hour').replace(' e ', ' and ') + ' · ' + m[2] + ' 🌙 committed · ' + ORD(+m[3]) + ' place'],
   [/^Sei in (\d+)ª posizione con (\d+) 🌙$/, (m) => 'You are in ' + ORD(+m[1]) + ' place with ' + m[2] + ' 🌙'],
   [/^Per salire al 1º posto servono almeno (\d+) 🌙 in totale: te ne mancano (\d+)\.$/, (m) => 'To reach 1st place you need at least ' + m[1] + ' 🌙 in total: ' + m[2] + ' more.'],
