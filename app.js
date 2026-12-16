@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261208a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261216a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -257,7 +257,8 @@ const pubAppsOf = uid => { const live = appsOf(uid), l = live.slice(); keptOf(ui
 async function keepApp(a) {
   if (!a || !a.pub || !storeRe(a).test(a.store || '') || !a.name) return;
   if (keptOf(me).some(x => x.store === a.store)) return;
-  const id = 'p' + Date.now().toString(36), d = { uid: me, id, name: a.name, cat: a.cat || 'Altro', desc: a.desc || '', store: a.store, at: Date.now() };
+  const id = 'p' + Date.now().toString(36), d = { uid: me, id, name: a.name, cat: a.cat || 'Altro', desc: '', store: a.store, at: Date.now() };
+  if (a.pdesc) d.pdesc = a.pdesc;
   if (isIos(a)) d.plat = 'ios';
   if (a.want) d.want = a.want;
   if (a.icon && ICO_RE.test(a.icon) && a.icon.length <= ICO_MAX) d.icon = a.icon;
@@ -317,7 +318,7 @@ function ruleProbe(d, o) {
   const isI = v => Number.isInteger(v), g = (v, f) => v === undefined ? f : v, len = v => (typeof v === 'string' ? v.length : 0);
   const chkApp = (a, n) => {
     if (typeof a.name !== 'string') return n + ' senza nome';
-    if (a.name.length > 50) return n + ' nome>50'; if (len(a.desc) > 500) return n + ' descrizione>500'; if (len(a.want) > 40) return n + ' paese>40';
+    if (a.name.length > 50) return n + ' nome>50'; if (len(a.desc) > 500) return n + ' descrizione>500'; if (len(a.pdesc) > 200) return n + ' descrizione vetrina>200'; if (len(a.want) > 40) return n + ' paese>40';
     if (['', 'group'].indexOf(g(a.acc, '')) < 0) return n + ' accesso';
     if (len(a.store) > 300) return n + ' link store>300'; if ('link' in a) return n + ' campo link';
     if (a.icon && !(typeof a.icon === 'string' && a.icon.length <= 7000 && ICO_RE.test(a.icon))) return n + ' icona';
@@ -510,7 +511,8 @@ function reviewItems() {
   return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<div class="bh"><span class="bst">🚀 In evidenza</span><span class="mn">🌙 ' + x.bo.m + '</span></div>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
     + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + (isIos(x.a) ? '✅ Online su App Store' : '✅ Online su Google Play') + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
     + (x.bo && x.bo.d ? '<p class="bpromo">' + esc(x.bo.d) + '</p>' : '')
-    + (x.a.desc ? '<p class="desc">' + esc(x.a.desc) + '</p>' : '')
+    + (x.a.pdesc ? '<p class="desc">' + esc(x.a.pdesc) + '</p>' : '')
+    + (x.own && !x.a.pdesc ? '<div class="tip"><span><b>✍️ Aggiungi una descrizione per la vetrina.</b> Senza testo la tua app si presenta solo con il nome e l\'icona.</span><button type="button" class="btn primary" data-act="pdescEdit" data-a="' + esc(x.a.id) + '">Aggiungi descrizione</button></div>' : '')
     + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + boostInfo(x.a.id, 0).pos + 'ª posizione</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
     + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + (isIos(x.a) ? (x.own ? '▶ Vedi su App Store' : '▶ Apri su App Store') : (x.own ? '▶ Vedi su Google Play' : '▶ Apri su Google Play')) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
@@ -746,7 +748,8 @@ function extBox(k, ap) {
 function pubBox(k, ap) {
   const ios = isIos(ap), pl = (p, t) => '<span data-pl="' + p + '"' + ((p === 'ios') === ios ? '' : ' hidden') + '>' + t + '</span>';
   return '<div class="box"><p class="banner">🧪 <b>App ancora in test?</b> Lascia tutto com\'è e premi <b>Salva app</b>.</p><label class="check" for="f-pub-' + k + '"><input type="checkbox" id="f-pub-' + k + '" class="pubck"' + (ap.pub ? ' checked' : '') + '><span>' + pl('and', 'È già online su Google Play') + pl('ios', 'È già online su App Store') + '</span></label>'
-    + '<div class="pubf" id="f-pubf-' + k + '"' + (ap.pub ? '' : ' hidden') + '><label for="f-store-' + k + '">' + pl('and', 'Link su Google Play') + pl('ios', 'Link su App Store') + '<span class="req" aria-hidden="true"> *</span><input id="f-store-' + k + '" type="url" inputmode="url" maxlength="300" value="' + esc(ap.store || '') + '" placeholder="' + (ios ? 'https://apps.apple.com/app/...' : 'https://play.google.com/store/apps/details?id=...') + '"><span class="field-note">Compare nella vetrina «Pubblicate» di Esplora. Spunta solo se l\'app ha superato il test chiuso: se non è ancora online verrà tolta dalla vetrina.</span></label></div></div>';
+    + '<div class="pubf" id="f-pubf-' + k + '"' + (ap.pub ? '' : ' hidden') + '><label for="f-store-' + k + '">' + pl('and', 'Link su Google Play') + pl('ios', 'Link su App Store') + '<span class="req" aria-hidden="true"> *</span><input id="f-store-' + k + '" type="url" inputmode="url" maxlength="300" value="' + esc(ap.store || '') + '" placeholder="' + (ios ? 'https://apps.apple.com/app/...' : 'https://play.google.com/store/apps/details?id=...') + '"><span class="field-note">Compare nella vetrina «Pubblicate» di Esplora. Spunta solo se l\'app ha superato il test chiuso: se non è ancora online verrà tolta dalla vetrina.</span></label>'
+    + '<label for="f-pdesc-' + k + '">Descrizione per la vetrina<span class="req" aria-hidden="true"> *</span><textarea id="f-pdesc-' + k + '" maxlength="200" rows="3" placeholder="Es. Appunti con disegni a mano libera, senza pubblicità.">' + esc(ap.pdesc || '') + '</textarea><span class="field-note" id="c-f-pdesc-' + k + '">' + (ap.pdesc || '').length + '/200</span><span class="field-note">Racconta cosa fa l\'app a chi la scopre in Recensioni. Le istruzioni per i tester vanno nella descrizione del test, nel passo precedente.</span></label></div></div>';
 }
 function profileView(uid, edit) {
   const u = S.users.get(uid) || {}; const ap = u.app || {};
@@ -910,10 +913,10 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261208a',
+  id: '20261216a',
   items: [
+    '✍️ Vetrina: ora la tua app pubblicata ha una descrizione tutta sua, separata dalle istruzioni per i tester. Aggiungila dalla card in Recensioni.',
     '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.',
-    '🍎 iOS e 🌐 Web: ora puoi scambiare test anche per app iOS (TestFlight) e per siti e web app (PWA). Basta il link pubblico, senza email né gruppi.',
     '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
     '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.',
     '⚠️ Scambi più chiari: il nuovo filtro «Da preparare» raccoglie i test che non possono ancora partire, e ogni scheda dice se tocca a te (email, conferma) o se aspetti l\'altro.'
@@ -1320,6 +1323,29 @@ function openSlot() {
   bg.addEventListener('click', e => { if (e.target === bg) closeSlot(); });
   document.body.appendChild(bg); document.addEventListener('keydown', slotKey);
   const cb = bg.querySelector('[data-act="slotClose"]'); if (cb) cb.focus();
+}
+/* ---------- Descrizione per la vetrina (pdesc), modificabile dalla card ---------- */
+function closePdesc() { const m = $('#pdescm'); if (m) m.remove(); }
+function openPdesc(aid) {
+  closePdesc(); const a = pubAppsOf(me).find(x => x.id === aid); if (!a) return;
+  const bg = document.createElement('div'); bg.id = 'pdescm'; bg.className = 'modal-bg'; bg.dataset.a = aid;
+  bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pd-t"><div class="row between"><h2 id="pd-t">✍️ Descrizione per la vetrina</h2><button type="button" class="btn ghost sm" data-act="pdescClose" aria-label="Chiudi">✕</button></div>'
+    + '<p class="small muted">Racconta cosa fa l\'app a chi la scopre in Recensioni. Le istruzioni per i tester non vanno qui.</p>'
+    + '<label for="pd-t2">Descrizione<textarea id="pd-t2" rows="4" maxlength="200" placeholder="Es. Appunti con disegni a mano libera, senza pubblicità.">' + esc(a.pdesc || '') + '</textarea><span class="field-note" id="c-pd-t2">' + (a.pdesc || '').length + '/200</span></label>'
+    + '<div id="pd-e" class="small" role="alert"></div>'
+    + '<button type="button" class="btn primary" data-act="pdescSave">Salva descrizione</button><button type="button" class="btn" data-act="pdescClose">Annulla</button></div>';
+  bg.addEventListener('click', e => { if (e.target === bg) closePdesc(); });
+  document.body.appendChild(bg); const t = $('#pd-t2'); if (t) t.focus();
+}
+async function pdescSave() {
+  const bg = $('#pdescm'); if (!bg) return; const aid = bg.dataset.a, v = ($('#pd-t2').value || '').trim().slice(0, 200), er = t => { const e = $('#pd-e'); if (e) e.textContent = t; };
+  const a = pubAppsOf(me).find(x => x.id === aid); if (!a) { er('App non trovata.'); return; }
+  if (!v) { er('Scrivi una breve descrizione.'); return; }
+  try {
+    if (a.kept) await updateDoc(doc(db, 'showcase', me + '_' + aid), { pdesc: v });
+    else await updateDoc(doc(db, 'users', me), aid === 'main' ? { 'app.pdesc': v } : { ['extra.' + aid + '.pdesc']: v });
+  } catch (e) { er('Non riuscito: riprova tra poco.'); throw e; }
+  closePdesc(); toast('Descrizione salvata.');
 }
 /* ---------- In evidenza: Lune impegnate per 7 giorni ---------- */
 function closeBoost() { const m = $('#boostm'); if (m) m.remove(); document.removeEventListener('keydown', boostKey); }
@@ -1791,6 +1817,9 @@ document.addEventListener('click', async e => {
       render(true); return;
     }
     if (act === 'slotClose') { closeSlot(); return; }
+    if (act === 'pdescEdit') { openPdesc(b.dataset.a); return; }
+    if (act === 'pdescClose') { closePdesc(); return; }
+    if (act === 'pdescSave') { await pdescSave(); return; }
     if (act === 'boostOpen') { openBoost(b.dataset.a); return; }
     if (act === 'boostClose') { closeBoost(); return; }
     if (act === 'boostGo') { await boostGo(); return; }
@@ -2148,10 +2177,12 @@ document.addEventListener('submit', async e => {
       if (plOf(k) === 'web') continue;
       if (isI(k)) {
         if (pc && pc.checked && !sv) { toast('Per la vetrina serve il link dell\'App Store (https://apps.apple.com/...)'); return; }
+        if (pc && pc.checked && !(($('#f-pdesc-' + k) || {}).value || '').trim()) { toast('Per la vetrina scrivi una breve descrizione dell\'app.'); return; }
         if (sv && !APPSTORE_PAGE.test(sv)) { toast('Questo non è un link dell\'App Store. Usa quello della tua app, ad esempio https://apps.apple.com/it/app/nome/id123456789'); return; }
         continue;
       }
       if (pc && pc.checked && !sv) { toast('Per la vetrina serve il link di Google Play (https://play.google.com/...)'); return; }
+      if (pc && pc.checked && !(($('#f-pdesc-' + k) || {}).value || '').trim()) { toast('Per la vetrina scrivi una breve descrizione dell\'app.'); return; }
       if (sv && !PLAY_PAGE.test(sv)) { toast('Questo non è un link del Play Store. Usa quello della tua app, ad esempio https://play.google.com/store/apps/details?id=it.tuonome.app'); return; }
     }
     busy = true;
@@ -2166,7 +2197,7 @@ document.addEventListener('submit', async e => {
         /* I paesi richiesti si possono cambiare anche con scambi aperti (gli scambi già avviati restano). */
         { const wsel = $('#f-want-' + k); if (locked && wsel) app.want = wsel.value; }
         const pc = $('#f-pub-' + k), sl = $('#f-store-' + k);
-        if (pc && app.name && !isWeb(app)) { const st = (pc.checked && sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; } else { delete app.pub; if (st) app.store = st; else delete app.store; } }
+        if (pc && app.name && !isWeb(app)) { const st = (pc.checked && sl ? sl.value.trim() : '').slice(0, 300); if (pc.checked) { app.pub = true; app.store = st; const pd = $('#f-pdesc-' + k); if (pd) { const v = pd.value.trim().slice(0, 200); if (v) app.pdesc = v; else delete app.pdesc; } } else { delete app.pub; if (st) app.store = st; else delete app.store; const pd = $('#f-pdesc-' + k); if (pd && pd.value.trim()) app.pdesc = pd.value.trim().slice(0, 200); else delete app.pdesc; } }
         const en = $('#f-extn-' + k);
         if (en && app.name && !isLite(app)) { const n = en.value === '' ? 0 : Number(en.value), ds = $('#f-exts-' + k).value; if (n > 0 && ds) app.ext = { n, start: new Date(ds + 'T00:00:00').getTime() }; else delete app.ext; }
         if (prev.prog) app.prog = prev.prog;
