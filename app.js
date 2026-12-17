@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261216a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261217a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -934,6 +934,8 @@ function checkNews() {
 }
 /* ---------- Promemoria giornaliero: il robottino ricorda i test ancora da fare oggi (una volta al giorno, alla prima apertura) ---------- */
 const dailyKey = () => 'ironblind-daily-' + me;
+const prepCount = () => { try { return mine().filter(s => { const p = prepState(s); return p && p.task; }).length; } catch (e) { return 0; } };
+const prepGo = () => { S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = 'prep'; try { localStorage.setItem(TF_KEY, 'prep'); } catch (x) { /* il filtro resta solo per questa visita */ } };
 function checkDaily(tries) {
   try {
     tries = tries || 0;
@@ -942,11 +944,13 @@ function checkDaily(tries) {
     const today = String(dkey(Date.now()));
     let last = ''; try { last = localStorage.getItem(dailyKey()) || ''; } catch (e) { return; }
     if (last === today) return;
-    const n = mine().filter(s => openState(s) === 'todo').length;
-    if (!n) { if (tries < 3 && !mine().length) setTimeout(() => checkDaily(tries + 1), 2000); return; }
+    const n = mine().filter(s => openState(s) === 'todo').length, pc = prepCount();
+    if (!n && !pc) { if (tries < 3 && !mine().length) setTimeout(() => checkDaily(tries + 1), 2000); return; }
     try { localStorage.setItem(dailyKey(), today); } catch (e) { return; }
-    openModal('Promemoria di oggi', '<div class="daily"><img class="daily-bot" src="robot.png" width="72" height="72" alt=""><div class="daily-bub"><b>Hai ancora ' + n + ' test da fare oggi</b><span>Apri l\'app dallo scambio: il test di oggi ti dà +5 🌙.</span></div></div>'
-      + '<div class="row daily-btns"><button type="button" class="btn primary" data-act="dailyGo">Vai ai miei scambi</button><button type="button" class="btn" data-act="aboutClose">Più tardi</button></div>');
+    const l1 = n ? '<b>Hai ancora ' + n + ' test da fare oggi</b><span>Apri l\'app dallo scambio: il test di oggi ti dà +5 🌙.</span>' : '<b>Hai scambi che aspettano te</b>';
+    const l2 = pc ? '<span>' + (pc === 1 ? 'C\'è 1 scambio in attesa di una tua azione.' : 'Ci sono ' + pc + ' scambi in attesa di una tua azione.') + '</span>' : '';
+    openModal('Promemoria di oggi', '<div class="daily"><img class="daily-bot" src="robot.png" width="72" height="72" alt=""><div class="daily-bub">' + l1 + l2 + '</div></div>'
+      + '<div class="row daily-btns"><button type="button" class="btn primary" data-act="' + (n ? 'dailyGo' : 'prepGo') + '">Vai ai miei scambi</button>' + (n && pc ? '<button type="button" class="btn" data-act="prepGo">Vedi cosa devo fare</button>' : '') + '<button type="button" class="btn" data-act="aboutClose">Più tardi</button></div>');
   } catch (e) { /* il promemoria non deve bloccare l'app */ }
 }
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
@@ -965,6 +969,8 @@ function digestItems() {
     }
     unreadOf(s).forEach(l => { const d = DG_TXT[/^\d+ nuovi messaggi$/.test(l) ? 'Nuovo messaggio' : l]; if (d) items.push({ id: s.id, ico: d[0], who, txt: d[1] }); });
   });
+  const pc = prepCount();
+  if (pc) items.unshift({ id: 'prep', ico: '👉', who: pc === 1 ? 'Hai 1 scambio' : 'Hai ' + pc + ' scambi', txt: 'che aspetta te: email o conferma' });
   return { items, keys, shown };
 }
 function closeDigest() { clearTimeout(digestTimer); const b = $('#digest'); if (b) b.remove(); }
@@ -1860,7 +1866,8 @@ document.addEventListener('click', async e => {
     if (act === 'bellAll') { mine().forEach(s => { if (s.status !== 'declined' && s.status !== 'proposed' && unreadOf(s).length) markSeen(s.id); }); bellDismiss(mine().filter(s => s.status === 'proposed' && s.b === me).map(s => s.id)); updateBell(); render(true); return; }
     if (act === 'bellGo') { closeBell(); const s = S.swaps.get(id); if (s && s.status === 'proposed') bellDismiss([id]); S.tab = 'swaps'; S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'dgClose') { closeDigest(); return; }
-    if (act === 'dgGo') { closeDigest(); if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
+    if (act === 'prepGo') { closeAbout(); prepGo(); render(true); window.scrollTo(0, 0); return; }
+    if (act === 'dgGo') { closeDigest(); if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
     if (act === 'swap') { S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'back') { S.route = null; S.confirm = null; render(true); return; }
     if (act === 'askClose') { S.confirm = id; render(true); return; }
@@ -2253,9 +2260,9 @@ function startData() {
         if (S.route && S.route.t === 'swap' && S.route.id === id) return;
         if (old.status === 'proposed' && s.status === 'active' && s.a === me) notify(nameOf(o) + ' ha accettato lo scambio', id);
         if (!ms(old.start && old.start[o]) && ms(s.start && s.start[o])) notify(nameOf(o) + ' ha avviato il test', id);
-        if (!(old.ready && old.ready[o]) && s.ready && s.ready[o]) notify(nameOf(o) + ' ti ha aggiunto ai tester: ora puoi installare e avviare il test', id);
+        if (!(old.ready && old.ready[o]) && s.ready && s.ready[o]) notify(nameOf(o) + ' ha fatto la sua parte: ti ha aggiunto ai tester, ora puoi installare e avviare il test', id);
         if (!(old.joined && old.joined[o]) && s.joined && s.joined[o]) notify(nameOf(o) + ' è entrato nel gruppo Google della tua app', id);
-        if (!(old.mail && old.mail[o]) && s.mail && s.mail[o]) notify(nameOf(o) + ' ha condiviso la sua email', id);
+        if (!(old.mail && old.mail[o]) && s.mail && s.mail[o]) notify(nameOf(o) + ' ha fatto la sua parte: tocca a te aggiungerlo ai tester', id);
         if (!(old.fb && old.fb[o]) && s.fb && s.fb[o]) notify(nameOf(o) + ' ha lasciato il feedback', id);
       });
     }
