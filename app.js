@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -610,7 +610,7 @@ function swapCard(s, arch) {
     + '<div class="mini' + xcls(aidOf(s, o)) + '"><span class="small muted mono">TU TESTI</span><div class="row between"><b>' + esc(oa) + '</b>' + xtag(aidOf(s, o)) + '</div></div>'
     + '<div class="mini' + xcls(aidOf(s, me)) + '"><span class="small muted mono">LUI TESTA</span><div class="row between"><b>' + esc(ma) + '</b>' + xtag(aidOf(s, me)) + '</div></div>'
     + (unreadOf(s).length ? '<div class="row">' + unreadOf(s).map(l => '<span class="pill warn">' + l + '</span>').join('') + '</div>' : '');
-  const pr = prepState(s), pl = pr ? prepLine(pr) : '';
+  const pr = prepState(s), pl = fbLine(s) || (pr ? prepLine(pr) : '');
   if (s.status === 'active' && !isDone(s)) h += tracker(el) + (pl || '<p class="small muted mono">' + esc(dayLabel(el)) + '</p>') + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
   if (s.status === 'proposed' && s.b === me) h += '<div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(s.id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(s.id) + '">Rifiuta</button></div>';
   else h += '<div class="row">' + (pr && pr.task === 'mail' ? '<button class="btn or" data-act="shareEmail" data-id="' + esc(s.id) + '">✉️ Condividi email</button>' : '') + '<button class="btn" data-act="swap" data-id="' + esc(s.id) + '">Apri</button>'
@@ -968,6 +968,18 @@ function checkNews() {
 }
 /* ---------- Promemoria giornaliero: il robottino ricorda i test ancora da fare oggi (una volta al giorno, alla prima apertura) ---------- */
 const dailyKey = () => 'ironblind-daily-' + me;
+/* Feedback reciproco: tocca a me (14 giorni fatti, manca il mio) oppure aspetto l'altro (ho già inviato il mio) */
+const fbTodo = s => s.status === 'active' && !isDone(s) && !(s.fb && s.fb[me]) && elapsed(s, me) !== null && elapsed(s, me) >= TEST_DAYS;
+const fbWait = s => s.status === 'active' && !isDone(s) && !!(s.fb && s.fb[me]) && !(s.fb[s.a === me ? s.b : s.a]);
+const fbCount = () => { try { return mine().filter(fbTodo).length; } catch (e) { return 0; } };
+const fbGo = () => { S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = ''; try { localStorage.setItem(TF_KEY, ''); } catch (x) { /* il filtro resta solo per questa visita */ } };
+function fbLine(s) {
+  const n = esc(nameOf(s.a === me ? s.b : s.a));
+  if (fbTodo(s)) return '<div class="state or">⭐ Tocca a te: lascia il feedback a ' + n + '</div>';
+  if (fbWait(s)) return '<div class="state or">⏳ Manca il feedback di ' + n + '</div>';
+  return '';
+}
+const fbProg = (m, l) => '<div class="fbsteps"><span class="fd y">✓</span><span>14 giorni</span><i></i><span class="fd ' + (m ? 'y' : 'n') + '">' + (m ? '✓' : '!') + '</span><span>Tuo feedback</span><i></i><span class="fd ' + (l ? 'y' : 'n') + '">' + (l ? '✓' : '!') + '</span><span>Suo feedback</span></div>';
 const prepCount = () => { try { return mine().filter(s => { const p = prepState(s); return p && p.task; }).length; } catch (e) { return 0; } };
 const prepGo = () => { S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = 'prep'; try { localStorage.setItem(TF_KEY, 'prep'); } catch (x) { /* il filtro resta solo per questa visita */ } };
 function checkDaily(tries) {
@@ -978,13 +990,14 @@ function checkDaily(tries) {
     const today = String(dkey(Date.now()));
     let last = ''; try { last = localStorage.getItem(dailyKey()) || ''; } catch (e) { return; }
     if (last === today) return;
-    const n = mine().filter(s => openState(s) === 'todo').length, pc = prepCount();
-    if (!n && !pc) { if (tries < 3 && !mine().length) setTimeout(() => checkDaily(tries + 1), 2000); return; }
+    const n = mine().filter(s => openState(s) === 'todo').length, pc = prepCount(), fc = fbCount();
+    if (!n && !pc && !fc) { if (tries < 3 && !mine().length) setTimeout(() => checkDaily(tries + 1), 2000); return; }
     try { localStorage.setItem(dailyKey(), today); } catch (e) { return; }
     const l1 = n ? '<b>Hai ancora ' + n + ' test da fare oggi</b><span>Apri l\'app dallo scambio: il test di oggi ti dà +5 🌙.</span>' : '<b>Hai scambi che aspettano te</b>';
-    const l2 = pc ? '<span>' + (pc === 1 ? 'C\'è 1 scambio in attesa di una tua azione.' : 'Ci sono ' + pc + ' scambi in attesa di una tua azione.') + '</span>' : '';
+    const l2 = (pc ? '<span>' + (pc === 1 ? 'C\'è 1 scambio in attesa di una tua azione.' : 'Ci sono ' + pc + ' scambi in attesa di una tua azione.') + '</span>' : '')
+      + (fc ? '<span>' + (fc === 1 ? 'Hai 1 feedback da lasciare.' : 'Hai ' + fc + ' feedback da lasciare.') + '</span>' : '');
     openModal('Promemoria di oggi', '<div class="daily"><img class="daily-bot" src="robot.png" width="72" height="72" alt=""><div class="daily-bub">' + l1 + l2 + '</div></div>'
-      + '<div class="row daily-btns"><button type="button" class="btn primary" data-act="' + (n ? 'dailyGo' : 'prepGo') + '">Vai ai miei scambi</button>' + (n && pc ? '<button type="button" class="btn" data-act="prepGo">Vedi cosa devo fare</button>' : '') + '<button type="button" class="btn" data-act="aboutClose">Più tardi</button></div>');
+      + '<div class="row daily-btns"><button type="button" class="btn primary" data-act="' + (n ? 'dailyGo' : pc ? 'prepGo' : 'fbGo') + '">Vai ai miei scambi</button>' + (n && pc ? '<button type="button" class="btn" data-act="prepGo">Vedi cosa devo fare</button>' : '') + '<button type="button" class="btn" data-act="aboutClose">Più tardi</button></div>');
   } catch (e) { /* il promemoria non deve bloccare l'app */ }
 }
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
@@ -1003,6 +1016,8 @@ function digestItems() {
     }
     unreadOf(s).forEach(l => { const d = DG_TXT[/^\d+ nuovi messaggi$/.test(l) ? 'Nuovo messaggio' : l]; if (d) items.push({ id: s.id, ico: d[0], who, txt: d[1] }); });
   });
+  const fc = fbCount();
+  if (fc) items.unshift({ id: 'fb', ico: '⭐', who: fc === 1 ? 'Hai 1 feedback' : 'Hai ' + fc + ' feedback', txt: 'da lasciare' });
   const pc = prepCount();
   if (pc) items.unshift({ id: 'prep', ico: '👉', who: pc === 1 ? 'Hai 1 scambio' : 'Hai ' + pc + ' scambi', txt: 'che aspetta te: email o conferma' });
   return { items, keys, shown };
@@ -1656,9 +1671,12 @@ function swapView(id) {
   }
   step2 += '</div>';
   let step3 = '<div class="step"><h3><span class="k">3</span>Feedback reciproco</h3>';
-  if (s.fb && s.fb[me]) step3 += '<p class="small">Hai inviato il tuo feedback. ' + (done ? 'Scambio completato: conta come un tester per entrambi.' : 'Aspetto quello di ' + esc(nameOf(o)) + '.') + '</p>';
+  if (s.fb && s.fb[me]) step3 += done ? '<p class="small">Hai inviato il tuo feedback. Scambio completato: conta come un tester per entrambi.</p>'
+    : '<div class="fbw"><div class="fbt">⏳ Manca il feedback di ' + esc(nameOf(o)) + '</div><p>Hai inviato il tuo. Lo scambio si completa, e le Lune bloccate si sbloccano, solo quando lascia il suo.</p>' + fbProg(true, false) + '<button type="button" class="btn" data-act="goChat">💬 Ricordaglielo in chat</button></div>'
+      + (renewOk(s) ? '<p class="small muted">Non vuoi aspettare? Puoi già rinnovare il test o chiudere lo scambio.</p>' : '');
   else if (el !== null && el >= TEST_DAYS) {
     const n = S.star[id] || 0;
+    step3 += '<div class="fbw"><div class="fbt">⭐ Tocca a te: lascia il feedback</div>' + (s.fb && s.fb[o] ? '<p>' + esc(nameOf(o)) + ' ha già lasciato il suo. Il tuo serve per completare lo scambio e sbloccare le Lune.</p>' : '<p>I 14 giorni sono completati: il tuo feedback serve per completare lo scambio.</p>') + fbProg(false, !!(s.fb && s.fb[o])) + '</div>';
     step3 += '<p class="small muted">Come ha lavorato ' + esc(nameOf(o)) + ' durante lo scambio?</p><div class="stars ' + (n ? rcls(n) : '') + '" role="group" aria-label="Valutazione">' + [1, 2, 3, 4, 5].map(i => '<button type="button" class="star' + (i <= n ? ' on' : '') + '" data-act="star" data-id="' + esc(id) + '" data-n="' + i + '" aria-label="' + i + ' stelle">★</button>').join('') + '</div>'
       + '<label for="fbtext">Commento<textarea id="fbtext" maxlength="600" placeholder="Puntualità, qualità delle segnalazioni, comunicazione"></textarea></label><div><button class="btn primary" data-act="fb" data-id="' + esc(id) + '">Invia feedback</button></div>';
   } else step3 += '<p class="small muted">Si sblocca dopo 14 giorni di test' + (el === null ? '. Avvia il tuo test per far partire il conteggio.' : ': mancano ' + Math.max(1, Math.ceil(14 - el)) + ' giorni.') + '</p>';
@@ -1906,7 +1924,9 @@ document.addEventListener('click', async e => {
     if (act === 'renewOpen') { openRenew(id); return; }
     if (act === 'renewGo') { await renewGo(id); return; }
     if (act === 'prepGo') { closeAbout(); prepGo(); render(true); window.scrollTo(0, 0); return; }
-    if (act === 'dgGo') { closeDigest(); if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
+    if (act === 'fbGo') { closeAbout(); fbGo(); render(true); window.scrollTo(0, 0); return; }
+    if (act === 'goChat') { const m = $('#msg'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { m.focus({ preventScroll: true }); } catch (x) { /* nessun focus */ } } return; }
+    if (act === 'dgGo') { closeDigest(); if (id === 'fb') { fbGo(); render(true); window.scrollTo(0, 0); return; } if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
     if (act === 'swap') { S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'back') { S.route = null; S.confirm = null; render(true); return; }
     if (act === 'askClose') { S.confirm = id; render(true); return; }
