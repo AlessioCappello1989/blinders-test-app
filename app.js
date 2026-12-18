@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218d';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218e';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1647,7 +1647,12 @@ function swapView(id) {
       + (draft ? '<img class="proof" src="' + draft + '" alt="Anteprima dello screenshot"><div><button class="btn primary" data-act="sendProof" data-id="' + esc(id) + '">Invia il nuovo screenshot</button></div>' : '')
       + '<button type="button" class="btn' + (draft ? '' : ' primary') + '" style="text-align:center" data-act="pickFile" data-k="proofin">' + (draft ? '📷 Cambia screenshot' : '📷 Allega nuovo screenshot') + '</button></div>';
     else if (S.myProof && proofLive(S.myProof)) step2 += '<div class="nt wait" role="status"><p class="small">Screenshot inviato: aspetta che ' + esc(nameOf(o)) + ' confermi l\'installazione.</p></div>';
-    if (!ms(s.start && s.start[o])) { /* l'altro non ha ancora avviato */ }
+    if (!ms(s.start && s.start[o]) && !(S.theirProof && proofLive(S.theirProof))) {
+      /* l'altro non ha ancora avviato e non ha caricato nulla: lo dico, invece di restare in silenzio */
+      if (s.status === 'active' && (s.prev || (s.ready && s.ready[me]) || isLite(appOf(me, aidOf(s, me))))) step2 += '<div class="nt wait" role="status"><p class="small"><b>' + esc(nameOf(o)) + ' non ha ancora avviato il test.</b> Per avviarlo deve allegare lo screenshot dell\'installazione e premere «Ho installato l\'app, avvia i 14 giorni». Lo screenshot comparirà qui, da confermare.</p><button type="button" class="btn" data-act="goChat">💬 Scrivigli in chat</button></div>';
+    }
+    else if (!ms(s.start && s.start[o])) step2 += '<div class="nt act" role="alert"><p class="small"><b>Screenshot di ' + esc(nameOf(o)) + '</b>: controlla che l\'app sia installata. (Il suo test non risulta ancora avviato: parte quando confermi.)</p><img class="proof" src="' + S.theirProof.img + '" alt="Screenshot dell\'installazione">'
+      + (S.theirProof.st === 'no' ? '<p class="small muted">Hai segnalato che non risulta: aspetta un nuovo screenshot.</p>' : '<div class="row"><button class="btn primary" data-act="proofOk" data-id="' + esc(id) + '">Confermo che ha installato</button><button class="btn ghost" data-act="proofNo" data-id="' + esc(id) + '">Non risulta</button></div>') + '</div>';
     else if (s.conf && s.conf[o]) step2 += '<div class="nt done" role="status"><p class="small">✓ Hai confermato che ' + esc(nameOf(o)) + ' ha installato l\'app</p></div>';
     else if (S.theirProof && proofLive(S.theirProof)) step2 += '<div class="nt act" role="alert"><p class="small"><b>Screenshot di ' + esc(nameOf(o)) + '</b>: controlla che l\'app sia installata.</p><img class="proof" src="' + S.theirProof.img + '" alt="Screenshot dell\'installazione">'
       + (S.theirProof.st === 'no' ? '<p class="small muted">Hai segnalato che non risulta: aspetta un nuovo screenshot.</p>' : '<div class="row"><button class="btn primary" data-act="proofOk" data-id="' + esc(id) + '">Confermo che ha installato</button><button class="btn ghost" data-act="proofNo" data-id="' + esc(id) + '">Non risulta</button></div>') + '</div>';
