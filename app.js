@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -552,10 +552,12 @@ const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
 /* Preparazione del test (prima che parta): cosa tocca a me e se il mio test è bloccato. Si ricava dai dati dello scambio, senza leggere le email. */
 /* Rinnovo: uno scambio concluso si può ripetere per altri 14 giorni con le stesse app (Google a volte chiede un secondo giro di test). */
 function renewOk(s) {
-  if (!s || s.status !== 'active' || !isDone(s)) return false;
+  if (!s || s.status !== 'active') return false;
   const o = s.a === me ? s.b : s.a, mA = aidOf(s, me), oA = aidOf(s, o);
+  const e1 = elapsed(s, me), e2 = elapsed(s, o); /* basta che i 14 giorni siano completati per entrambi: il feedback si può dare anche dopo */
+  if (e1 === null || e2 === null || e1 < TEST_DAYS || e2 < TEST_DAYS) return false;
   if (!appOf(me, mA) || !appOf(o, oA)) return false;
-  return !mine().some(x => x.status !== 'declined' && (x.prev === s.id || (members(x).indexOf(o) > -1 && aidOf(x, me) === mA && aidOf(x, o) === oA && !isDone(x))));
+  return !mine().some(x => x.status !== 'declined' && x.id !== s.id && (x.prev === s.id || (members(x).indexOf(o) > -1 && aidOf(x, me) === mA && aidOf(x, o) === oA && !isDone(x))));
 }
 const renewBtn = (s, cls) => renewOk(s) ? '<button type="button" class="btn ' + (cls || 'primary') + '" data-act="renewOpen" data-id="' + esc(s.id) + '">🔁 Rinnova per altri 14 giorni</button>' : '';
 function openRenew(id) {
@@ -1668,8 +1670,8 @@ function swapView(id) {
     + (S.confirm === id
       ? '<div class="row"><button class="btn primary" data-act="decline" data-id="' + esc(id) + '">Conferma: chiudi scambio</button><button class="btn ghost" data-act="noClose">Non chiudere</button></div>'
       : '<div><button class="btn ghost" data-act="askClose" data-id="' + esc(id) + '">Chiudi scambio</button></div>') + '</div>';
-  if (renewOk(s)) h += '<div class="card"><p class="small">Google chiede altri 14 giorni di test? Rinnova con ' + esc(nameOf(o)) + ': stesse app, senza rifare email e tester.</p><div>' + renewBtn(s, 'primary') + '</div></div>';
-  return h + (s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
+  const renewCard = renewOk(s) ? '<div class="card"><p class="small">Google chiede altri 14 giorni di test? Rinnova con ' + esc(nameOf(o)) + ': stesse app, senza rifare email e tester.</p><div>' + renewBtn(s, 'primary') + '</div></div>' : '';
+  return h + renewCard +(s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
 }
 
 function authErr(x) {
