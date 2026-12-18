@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261217c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -550,8 +550,40 @@ const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2
 /* Archivio personale: scambi completati nascosti dall'elenco (salvati nel tuo profilo, l'altro non se ne accorge). */
 const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
 /* Preparazione del test (prima che parta): cosa tocca a me e se il mio test è bloccato. Si ricava dai dati dello scambio, senza leggere le email. */
+/* Rinnovo: uno scambio concluso si può ripetere per altri 14 giorni con le stesse app (Google a volte chiede un secondo giro di test). */
+function renewOk(s) {
+  if (!s || s.status !== 'active' || !isDone(s)) return false;
+  const o = s.a === me ? s.b : s.a, mA = aidOf(s, me), oA = aidOf(s, o);
+  if (!appOf(me, mA) || !appOf(o, oA)) return false;
+  return !mine().some(x => x.status !== 'declined' && (x.prev === s.id || (members(x).indexOf(o) > -1 && aidOf(x, me) === mA && aidOf(x, o) === oA && !isDone(x))));
+}
+const renewBtn = (s, cls) => renewOk(s) ? '<button type="button" class="btn ' + (cls || 'primary') + '" data-act="renewOpen" data-id="' + esc(s.id) + '">🔁 Rinnova per altri 14 giorni</button>' : '';
+function openRenew(id) {
+  const s = S.swaps.get(id) && Object.assign({ id }, S.swaps.get(id)); if (!s || !renewOk(s)) return;
+  const o = s.a === me ? s.b : s.a;
+  openModal('Rinnovare il test?', '<p>Mandi a ' + esc(nameOf(o)) + ' una richiesta per altri 14 giorni, con le stesse due app.</p><ul class="guide"><li>Email e aggiunta ai tester sono già a posto: non si ripetono.</li><li>Quando avvii serve un nuovo screenshot di installazione.</li><li>Lune e feedback come in un nuovo scambio.</li></ul><p class="small muted">Se ' + esc(nameOf(o)) + ' rifiuta, non cambia nulla.</p>'
+    + '<div class="row"><button type="button" class="btn ghost" data-act="aboutClose">Annulla</button><button type="button" class="btn primary" data-act="renewGo" data-id="' + esc(id) + '">Invia la richiesta</button></div>');
+}
+async function renewGo(id) {
+  const s = S.swaps.get(id) && Object.assign({ id }, S.swaps.get(id)); if (!s || !renewOk(s) || busy) return;
+  const o = s.a === me ? s.b : s.a, mA = aidOf(s, me), oA = aidOf(s, o), mineA = appOf(me, mA), them = appOf(o, oA);
+  if (!compat(me, mA, o, oA)) { toast('Scambio non compatibile con i paesi richiesti.'); return; }
+  const ac = accessDoc(mA); if (ac.err) { toast(ac.err); return; }
+  if (!rwCanPromise(mA)) { toast('Non hai abbastanza Lune libere per la ricompensa della tua app. Abbassala da Gestione Budget.'); return; }
+  busy = true;
+  try {
+    const apps = {}; apps[me] = { name: mineA.name }; apps[o] = { name: them.name };
+    const appIds = {}; appIds[me] = mA; appIds[o] = oA;
+    const rw = {}; if (rwReward(mineA)) rw[me] = rwReward(mineA); if (rwReward(them)) rw[o] = rwReward(them);
+    const sdoc = { a: me, b: o, members: [me, o], apps, appIds, status: 'proposed', createdAt: Date.now(), start: {}, fb: {}, prev: id };
+    if (Object.keys(rw).length) sdoc.rw = rw;
+    const ref = await addDoc(collection(db, 'swaps'), sdoc);
+    await setDoc(doc(db, 'swaps', ref.id, 'links', me), ac.doc);
+    closeAbout(); toast('Richiesta di rinnovo inviata'); S.tab = 'swaps'; S.route = { t: 'swap', id: ref.id };
+  } catch (e) { toastErr(e); } finally { busy = false; render(true); }
+}
 function prepState(s) {
-  if (s.status !== 'active' || isDone(s) || elapsed(s, me) !== null) return null;
+  if (s.prev || s.status !== 'active' || isDone(s) || elapsed(s, me) !== null) return null;
   const o = s.a === me ? s.b : s.a, oA = appOf(o, aidOf(s, o)) || {}, mA = appOf(me, aidOf(s, me)) || {};
   const oL = isLite(oA), mL = isLite(mA), oG = !oL && oA.acc === 'group', mG = !mL && mA.acc === 'group';
   const mail = k => !!(s.mail && s.mail[k]), rd = k => !!(s.ready && s.ready[k]), jn = !!(s.joined && s.joined[me]);
@@ -580,6 +612,7 @@ function swapCard(s, arch) {
   if (s.status === 'active' && !isDone(s)) h += tracker(el) + (pl || '<p class="small muted mono">' + esc(dayLabel(el)) + '</p>') + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
   if (s.status === 'proposed' && s.b === me) h += '<div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(s.id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(s.id) + '">Rifiuta</button></div>';
   else h += '<div class="row">' + (pr && pr.task === 'mail' ? '<button class="btn or" data-act="shareEmail" data-id="' + esc(s.id) + '">✉️ Condividi email</button>' : '') + '<button class="btn" data-act="swap" data-id="' + esc(s.id) + '">Apri</button>'
+    + (renewOk(s) ? renewBtn(s, 'primary') : '')
     + (isDone(s) ? '<button class="btn ghost" data-act="' + (arch ? 'unarchive' : 'archive') + '" data-id="' + esc(s.id) + '">' + (arch ? 'Ripristina' : 'Archivia') + '</button>' : '') + '</div>';
   return h + '</article>';
 }
@@ -913,13 +946,12 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261216a',
+  id: '20261218a',
   items: [
-    '✍️ Vetrina: ora la tua app pubblicata ha una descrizione tutta sua, separata dalle istruzioni per i tester. Aggiungila dalla card in Recensioni.',
-    '🚀 In evidenza: in Recensioni puoi impegnare delle Lune per mettere la tua app in cima per 7 giorni, con una breve descrizione. Poi torna alla posizione normale.',
-    '📱 Dispositivi: nel Profilo scegli con che dispositivi puoi testare, così in Esplora vedi solo le app che puoi provare davvero.',
-    '🏆 Chi aiuta di più: in Esplora trovi chi ha più scambi aperti e già avviati questo mese. Tocca un nome per vedere il suo profilo.',
-    '⚠️ Scambi più chiari: il nuovo filtro «Da preparare» raccoglie i test che non possono ancora partire, e ogni scheda dice se tocca a te (email, conferma) o se aspetti l\'altro.'
+    '🔁 Rinnova il test: se Google chiede altri 14 giorni, a scambio concluso premi «Rinnova per altri 14 giorni». Stesse app, senza rifare email e tester.',
+    '📷 Screenshot rifiutato: se l\'altro preme «Non risulta», i 14 giorni ripartono da zero quando invii il nuovo screenshot.',
+    '⚠️ Scambi in attesa: all\'apertura e nel promemoria del giorno ti avvisiamo se ci sono scambi che aspettano una tua azione.',
+    '✍️ Vetrina e 🚀 In evidenza: descrizione dedicata per la tua app pubblicata e Lune per salire in cima per 7 giorni (in Recensioni).'
   ]
 };
 function checkNews() {
@@ -1529,7 +1561,7 @@ function swapView(id) {
     + (s.status === 'active' ? (S.theirLink === undefined ? '<span class="small muted">Caricamento…</span>' : (S.theirLink ? link(S.theirLink) + openBox(s) : '<span class="small muted">Il link di test non è disponibile.</span>')) : '<span class="small muted">Il link di test si sblocca quando lo scambio viene accettato.</span>') + '</div>'
     + '<div class="box mini' + xcls(aidOf(s, me)) + '"><div class="row between"><span class="small muted mono">LUI TESTA</span>' + xtag(aidOf(s, me)) + '</div><div class="aprow sm">' + appIc(mApp, 'sm') + '<b>' + esc(mApp.name || 'La tua app') + '</b></div>' + (rwOf(s, me) ? '<div class="small"><span class="muted">Tu offri</span> <span class="rwb in">+' + rwOf(s, me) + ' 🌙</span> <span class="muted">' + (s.fb && s.fb[o] ? 'pagate' : 'bloccate fino al suo feedback') + '</span></div>' : '') + swapAppPicker(s, o) + '</div></div>';
   if (s.status === 'proposed') {
-    if (s.b === me) return h + '<div class="card"><p>' + esc(nameOf(o)) + ' propone di testarsi a vicenda.</p><div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(id) + '">Rifiuta</button></div></div>';
+    if (s.b === me) return h + '<div class="card"><p>' + (s.prev ? '🔁 ' + esc(nameOf(o)) + ' ti propone di rinnovare il test per altri 14 giorni. Stesse app, email e tester già a posto.' : esc(nameOf(o)) + ' propone di testarsi a vicenda.') + '</p><div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(id) + '">Rifiuta</button></div></div>';
     return h + '<div class="card"><p>Richiesta inviata. Quando ' + esc(nameOf(o)) + ' accetta si apre la chat.</p><div><button class="btn ghost" data-act="decline" data-id="' + esc(id) + '">Annulla richiesta</button></div></div>';
   }
   const done = isDone(s);
@@ -1569,6 +1601,7 @@ function swapView(id) {
   }
   }
   step1 += '</div>';
+  if (s.prev) { step1 = '<div class="step"><h3><span class="k">1</span>Accesso dei tester</h3><p class="small"><span class="pill ok">✓ Già fatto nel primo test</span></p></div>'; waitMail = false; waitMe = false; }
   const el = elapsed(s, me), oel = elapsed(s, o);
   const pausedMe = el !== null && !(s.conf && s.conf[me]) && !!(S.myProof && proofLive(S.myProof) && S.myProof.st === 'no');
   let step2 = '<div class="step"><h3><span class="k">2</span>Test di 14 giorni</h3>'
@@ -1579,7 +1612,7 @@ function swapView(id) {
     step2 += '<div class="row" style="gap:6px"><span class="small muted">' + moonLabel(mm) + ' in questo scambio</span>' + (lost > 0 ? '<span class="pill warn">' + lost + (lost === 1 ? ' giorno senza accesso' : ' giorni senza accesso') + '</span>' : '') + '</div>'
       + '<p class="small muted">Apri IronBlind ogni giorno: la Luna del giorno si ottiene solo se quel giorno accedi.</p>';
   }
-  const rdy = oGrp ? !!(s.joined && s.joined[me]) : (oIos || !!(s.ready && s.ready[o]));
+  const rdy = !!s.prev || (oGrp ? !!(s.joined && s.joined[me]) : (oIos || !!(s.ready && s.ready[o])));
   const draft = S.draft && S.draft.id === id ? S.draft.img : null, saved = S.myProof && proofLive(S.myProof) ? S.myProof.img : null, shown = draft || saved;
   if (el === null) step2 += S.theirLink === undefined || S.myProof === undefined ? '<p class="small muted">Caricamento…</p>' : !S.theirLink
     ? '<p class="small muted">Potrai avviare il test quando avrai il link dell\'app da installare.</p>'
@@ -1635,6 +1668,7 @@ function swapView(id) {
     + (S.confirm === id
       ? '<div class="row"><button class="btn primary" data-act="decline" data-id="' + esc(id) + '">Conferma: chiudi scambio</button><button class="btn ghost" data-act="noClose">Non chiudere</button></div>'
       : '<div><button class="btn ghost" data-act="askClose" data-id="' + esc(id) + '">Chiudi scambio</button></div>') + '</div>';
+  if (renewOk(s)) h += '<div class="card"><p class="small">Google chiede altri 14 giorni di test? Rinnova con ' + esc(nameOf(o)) + ': stesse app, senza rifare email e tester.</p><div>' + renewBtn(s, 'primary') + '</div></div>';
   return h + (s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
 }
 
@@ -1867,6 +1901,8 @@ document.addEventListener('click', async e => {
     if (act === 'bellAll') { mine().forEach(s => { if (s.status !== 'declined' && s.status !== 'proposed' && unreadOf(s).length) markSeen(s.id); }); bellDismiss(mine().filter(s => s.status === 'proposed' && s.b === me).map(s => s.id)); updateBell(); render(true); return; }
     if (act === 'bellGo') { closeBell(); const s = S.swaps.get(id); if (s && s.status === 'proposed') bellDismiss([id]); S.tab = 'swaps'; S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'dgClose') { closeDigest(); return; }
+    if (act === 'renewOpen') { openRenew(id); return; }
+    if (act === 'renewGo') { await renewGo(id); return; }
     if (act === 'prepGo') { closeAbout(); prepGo(); render(true); window.scrollTo(0, 0); return; }
     if (act === 'dgGo') { closeDigest(); if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
     if (act === 'swap') { S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
@@ -2087,7 +2123,8 @@ document.addEventListener('click', async e => {
       await updateDoc(doc(db, 'swaps', id), { ['joined.' + me]: true }); toast('Confermato: ora puoi installare l\'app e avviare il test');
     } else if (act === 'startTest') {
       if (!S.theirLink) { toast('Prima ti serve il link dell\'app da installare.'); return; }
-      if (S.theirGroup) { if (!(s.joined && s.joined[me])) { toast('Prima entra nel gruppo Google e confermalo.'); return; } }
+      if (s.prev) { /* rinnovo: tester già aggiunti nel primo test */ }
+      else if (S.theirGroup) { if (!(s.joined && s.joined[me])) { toast('Prima entra nel gruppo Google e confermalo.'); return; } }
       else if (!(s.ready && s.ready[s.a === me ? s.b : s.a]) && !isLite(appOf(s.a === me ? s.b : s.a, aidOf(s, s.a === me ? s.b : s.a)))) { toast('Aspetta che ti aggiunga ai tester.'); return; }
       const dr = S.draft && S.draft.id === id ? S.draft.img : null;
       if (!dr && !(S.myProof && proofLive(S.myProof))) { toast('Allega lo screenshot dell\'installazione.'); return; }
