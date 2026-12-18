@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218d';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -151,7 +151,7 @@ const rwCount = aid => mine().filter(sw => sw.status !== 'declined' && aidOf(sw,
 /* Tester che ti servono ancora = 12, meno gli esterni dichiarati, meno gli scambi già presi su IronBlind. */
 const rwNeed = a => a ? Math.max(0, TESTERS_N - buildInfo(a).ext - rwCount(a.id)) : 0;
 /* La ricompensa si vede in Esplora (e fa salire in classifica) solo se manca ancora qualche tester. */
-const rwShown = a => rwReward(a) > 0 && buildInfo(a).n < TESTERS_N;
+const rwShown = a => rwReward(a) > 0; /* la ricompensa resta visibile e conta in Esplora anche oltre i 12 tester: le app ne chiedono sempre di più */
 /* Lune riservate alla ricompensa: quelle già promesse a scambi veri più, per ogni app, ricompensa × tester che ancora ti servono.
    Se indicata, exceptAid conta di quell'app solo le Lune già promesse a scambi veri. */
 function rwReserve(exceptAid) {
@@ -1315,13 +1315,13 @@ function openInstall() {
 function rwLimits(aid) {
   const u = S.users.get(me) || {}, need = rwNeed(appOf(me, aid));
   const freeX = Math.max(0, moonHeld(u) - rwReserve(aid));
-  return { freeX, need, lock: rwReserve(), max: need > 0 ? Math.min(REWARD_MAX, Math.floor(freeX / need)) : 0, held: moonHeld(u), bal: moonBalance(u) };
+  return { freeX, need, lock: rwReserve(), max: Math.min(REWARD_MAX, need > 0 ? Math.floor(freeX / need) : freeX), held: moonHeld(u), bal: moonBalance(u) };
 }
 function rwCalc(aid, v) {
   const L = rwLimits(aid), r = Math.max(0, Math.floor(+v) || 0), lock = r * L.need;
   const empty = v === '' || isNaN(+v) || +v < 0;
   const bad = empty || r > L.max;
-  return { L, r, lock, left: Math.max(0, L.freeX - lock), bad, msg: empty ? 'Inserisci un numero da 0 in su.' : r > L.max ? (L.need === 0 ? 'Non ti servono altri tester: non c\'è nulla da offrire.' : L.max >= REWARD_MAX ? 'La ricompensa massima è ' + REWARD_MAX + ' Lune per tester.' : 'Non hai abbastanza Lune: al massimo ' + L.max + ' per tester.') : '' };
+  return { L, r, lock, left: Math.max(0, L.freeX - lock), bad, msg: empty ? 'Inserisci un numero da 0 in su.' : r > L.max ? (L.max >= REWARD_MAX ? 'La ricompensa massima è ' + REWARD_MAX + ' Lune per tester.' : 'Non hai abbastanza Lune: al massimo ' + L.max + ' per tester.') : '' };
 }
 function budgetView(aid) {
   const back = '<button class="btn ghost sm back" data-act="back">← Indietro</button>';
@@ -1332,6 +1332,7 @@ function budgetView(aid) {
     + '<div class="bgt-st"><div><small>Saldo libero</small><b>' + c.L.bal + ' 🌙</b></div><div class="hi"><small>Ricompensa per tester</small><b>' + cur + ' 🌙</b></div></div>'
     + '<p class="small">Offri Lune a chi completa i 14 giorni di test sulla tua app. Più Lune offri, più in alto compari in Esplora. Puoi offrire solo le Lune che hai già.</p>'
     + (c.L.lock > 0 ? '<p class="small"><span>Lune che possiedi in tutto:</span> <b>' + c.L.held + ' 🌙</b> · <span>già promesse:</span> <b>' + c.L.lock + ' 🌙</b></p>' : '')
+    + (c.L.need === 0 ? '<p class="small"><b>✅ Hai già i 12 tester che ti servono.</b> Puoi comunque alzare la ricompensa: vale per tutti i tester in più, le Lune si scalano solo quando ne prendi uno e la tua app resta in alto in Esplora.</p>' : '')
     + '<div class="bgt-box"><h3>🚀 <span>Inietta Lune nella ricompensa</span></h3>'
     + '<label for="rw-in">Lune per ogni tester<input id="rw-in" type="number" min="0" max="' + REWARD_MAX + '" step="1" inputmode="numeric" value="' + esc(S.rwv !== undefined && S.rwv.aid === aid ? S.rwv.v : String(cur)) + '"></label>'
     + '<div class="bgt-bar" aria-hidden="true"><i id="rw-bar" style="width:' + (c.L.freeX ? Math.min(100, c.lock / c.L.freeX * 100) : 0) + '%"></i></div>'

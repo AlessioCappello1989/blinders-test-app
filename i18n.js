@@ -235,6 +235,8 @@ const E = {
   '💬 Ricordaglielo in chat': '💬 Remind them in chat', 'Tuo feedback': 'Your feedback', 'Suo feedback': 'Their feedback', '14 giorni': '14 days',
   'Non vuoi aspettare? Puoi già rinnovare il test o chiudere lo scambio.': "Don't want to wait? You can already renew the test or close the swap.",
   'I 14 giorni sono completati: il tuo feedback serve per completare lo scambio.': 'The 14 days are complete: your feedback is needed to complete the swap.',
+  '✅ Hai già i 12 tester che ti servono.': '✅ You already have the 12 testers you need.',
+  ' Puoi comunque alzare la ricompensa: vale per tutti i tester in più, le Lune si scalano solo quando ne prendi uno e la tua app resta in alto in Esplora.': ' You can still raise the reward: it applies to all extra testers, Moons are only deducted when you take one, and your app stays high in Explore.',
   'In pausa: nuovo screenshot': 'Paused: new screenshot needed', 'Screenshot inviato: i 14 giorni ripartono da zero': 'Screenshot sent: the 14 days start again from zero',
   "C'è 1 scambio in attesa di una tua azione.": 'There is 1 swap waiting for an action from you.',
   'Hai scambi che aspettano te': 'You have swaps waiting for you',
