@@ -218,6 +218,8 @@ const E = {
   'Account eliminato.': 'Account deleted.', 'Scrivi ELIMINA per confermare.': 'Type ELIMINA to confirm.', 'Scrivi la tua password per confermare.': 'Enter your password to confirm.',
   'Questo browser non supporta le notifiche.': 'This browser does not support notifications.', 'Permesso negato. Puoi attivarlo dalle impostazioni del sito nel browser.': 'Permission denied. You can enable it in the site settings of your browser.',
   'Notifiche attivate.': 'Notifications turned on.', 'Non sono riuscito ad attivare le notifiche.': 'I could not turn on notifications.', 'Notifiche disattivate.': 'Notifications turned off.',
+  'I 14 giorni ripartono da zero': 'The 14 days start again from zero', ' quando invii il nuovo screenshot: finché non lo invii questi giorni non contano.': ' when you send the new screenshot: until then these days do not count.',
+  'In pausa: nuovo screenshot': 'Paused: new screenshot needed', 'Screenshot inviato: i 14 giorni ripartono da zero': 'Screenshot sent: the 14 days start again from zero',
   "C'è 1 scambio in attesa di una tua azione.": 'There is 1 swap waiting for an action from you.',
   'Hai scambi che aspettano te': 'You have swaps waiting for you',
   'Vedi cosa devo fare': 'See what I need to do',

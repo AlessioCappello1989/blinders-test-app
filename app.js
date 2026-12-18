@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261217a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261217c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1195,12 +1195,12 @@ function remBox() {
     + '</section>';
 }
 /* Il tocco sul promemoria apre Scambi, sezione In corso, filtro «Da testare». */
-let pendingGo = false;
-try { if (new URLSearchParams(location.search).get('go') === 'todo') pendingGo = true; } catch (e) { /* nessun parametro */ }
-function goTodo() {
-  if (!me) return; pendingGo = false;
-  S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = 'todo';
-  try { localStorage.setItem(TF_KEY, 'todo'); } catch (e) { /* nulla */ }
+let pendingGo = '';
+try { const g = new URLSearchParams(location.search).get('go'); if (g === 'todo' || g === 'prep') pendingGo = g; } catch (e) { /* nessun parametro */ }
+function goTodo(kind) {
+  if (!me) return; kind = kind === 'prep' || pendingGo === 'prep' ? 'prep' : 'todo'; pendingGo = '';
+  S.tab = 'swaps'; S.route = null; S.swapSec = 'run'; S.swapTf = kind;
+  try { localStorage.setItem(TF_KEY, kind); } catch (e) { /* nulla */ }
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* nulla */ }
   render(true); window.scrollTo(0, 0);
 }
@@ -1209,7 +1209,7 @@ try { const q = new URLSearchParams(location.search).get('swap'); if (q) pending
 try {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* senza service worker niente notifiche di sistema */ });
-    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.swap) { pendingSwap = e.data.swap; openPendingSwap(); } else if (e.data && e.data.go === 'todo') goTodo(); });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.swap) { pendingSwap = e.data.swap; openPendingSwap(); } else if (e.data && (e.data.go === 'todo' || e.data.go === 'prep')) goTodo(e.data.go); });
   }
 } catch (e) { /* ambiente senza service worker */ }
 function openPendingSwap() {
@@ -1570,8 +1570,9 @@ function swapView(id) {
   }
   step1 += '</div>';
   const el = elapsed(s, me), oel = elapsed(s, o);
+  const pausedMe = el !== null && !(s.conf && s.conf[me]) && !!(S.myProof && proofLive(S.myProof) && S.myProof.st === 'no');
   let step2 = '<div class="step"><h3><span class="k">2</span>Test di 14 giorni</h3>'
-    + '<div class="stack" style="gap:6px"><div class="row between"><b class="small">Tu su ' + esc(oApp.name || 'la sua app') + '</b><span class="small mono muted">' + esc(dayLabel(el)) + '</span></div>' + tracker(el) + '</div>'
+    + '<div class="stack" style="gap:6px"><div class="row between"><b class="small">Tu su ' + esc(oApp.name || 'la sua app') + '</b><span class="small mono muted">' + esc(pausedMe ? 'In pausa: nuovo screenshot' : dayLabel(el)) + '</span></div>' + tracker(pausedMe ? null : el) + '</div>'
     + '<div class="stack" style="gap:6px"><div class="row between"><b class="small">Lui su ' + esc(mApp.name || 'la tua app') + '</b><span class="small mono muted">' + esc(dayLabel(oel)) + '</span></div>' + tracker(oel) + '</div>';
   if (el !== null && !done) {
     const mm = swapMoons(s), fl = Math.min(14, Math.floor(el)), lost = fl - mm;
@@ -1591,7 +1592,7 @@ function swapView(id) {
     // Tester: stato della conferma. Proprietario: screenshot da confermare.
     if (el === null) { /* non ho ancora avviato il mio test: niente da mostrare come tester */ }
     else if (s.conf && s.conf[me]) step2 += '<div class="nt done" role="status"><p class="small">✓ Installazione confermata da ' + esc(nameOf(o)) + '</p></div>';
-    else if (S.myProof && proofLive(S.myProof) && S.myProof.st === 'no') step2 += '<div class="nt act" role="alert"><p class="small"><b>' + esc(nameOf(o)) + ' non trova la tua installazione.</b> Controlla di aver installato l\'app dal link e allega un nuovo screenshot.</p>'
+    else if (S.myProof && proofLive(S.myProof) && S.myProof.st === 'no') step2 += '<div class="nt act" role="alert"><p class="small"><b>' + esc(nameOf(o)) + ' non trova la tua installazione.</b> Controlla di aver installato l\'app dal link e allega un nuovo screenshot.</p><p class="small"><b>I 14 giorni ripartono da zero</b> quando invii il nuovo screenshot: finché non lo invii questi giorni non contano.</p>'
       + (draft ? '<img class="proof" src="' + draft + '" alt="Anteprima dello screenshot"><div><button class="btn primary" data-act="sendProof" data-id="' + esc(id) + '">Invia il nuovo screenshot</button></div>' : '')
       + '<button type="button" class="btn' + (draft ? '' : ' primary') + '" style="text-align:center" data-act="pickFile" data-k="proofin">' + (draft ? '📷 Cambia screenshot' : '📷 Allega nuovo screenshot') + '</button></div>';
     else if (S.myProof && proofLive(S.myProof)) step2 += '<div class="nt wait" role="status"><p class="small">Screenshot inviato: aspetta che ' + esc(nameOf(o)) + ' confermi l\'installazione.</p></div>';
@@ -2075,7 +2076,11 @@ document.addEventListener('click', async e => {
       const o = s.a === me ? s.b : s.a; await updateDoc(doc(db, 'swaps', id, 'proofs', o), { st: 'no' }); toast('Segnalato: aspetta un nuovo screenshot');
     } else if (act === 'sendProof') {
       if (!(S.draft && S.draft.id === id)) { toast('Allega lo screenshot.'); return; }
-      await setDoc(doc(db, 'swaps', id, 'proofs', me), { img: S.draft.img, at: Date.now(), exp: new Date(Date.now() + PROOF_DAYS * DAY), st: 'pending' }); S.draft = null; toast('Screenshot inviato');
+      const pr = { img: S.draft.img, at: Date.now(), exp: new Date(Date.now() + PROOF_DAYS * DAY), st: 'pending' };
+      if (S.myProof && S.myProof.st === 'no' && ms(s.start && s.start[me]) && !(s.conf && s.conf[me])) { /* screenshot contestato: il conteggio dei 14 giorni riparte da zero */
+        const bt = writeBatch(db); bt.set(doc(db, 'swaps', id, 'proofs', me), pr); bt.update(doc(db, 'swaps', id), { ['start.' + me]: serverTimestamp() }); await bt.commit();
+        S.draft = null; toast('Screenshot inviato: i 14 giorni ripartono da zero'); }
+      else { await setDoc(doc(db, 'swaps', id, 'proofs', me), pr); S.draft = null; toast('Screenshot inviato'); }
     } else if (act === 'ready') {
       await updateDoc(doc(db, 'swaps', id), { ['ready.' + me]: true }); toast('Confermato: ora può installare e avviare il test');
     } else if (act === 'joinGroup') {
