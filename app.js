@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261219a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261221a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -98,11 +98,15 @@ function accessDoc(aid) {
 }
 const linkFor = aid => aid === 'main' ? (S.priv.link || '') : ((S.priv.extraLinks || {})[aid] || '');
 /* Inviti: un amico conta quando si è registrato con il tuo link, ha il profilo e ha pubblicato la sua prima app. Ogni amico vale 100 Lune (massimo 3 amici). */
-const INVITE_MOONS = 100, INVITE_MAX = 3;
-function validInvites() {
-  const out = []; S.refs.forEach((r, inv) => { const f = S.users.get(inv); if (f && f.app && f.app.name) out.push([inv, (r && r.at) || 0]); });
-  return out.sort((x, y) => x[1] - y[1]).map(x => x[0]).slice(0, INVITE_MAX);
+const INVITE_MOONS = 100, INVITE_MAX = 3, INVITE_EXTRA = 10, INVITE_EXTRA_MAX = 170;
+/* Dal 4° amico in poi (10 🌙 ciascuno) l'amico conta solo se ha già avviato un test: lo si vede dalle Lune di apertura, che si guadagnano solo con un test in corso. */
+function allInvites() {
+  const out = []; S.refs.forEach((r, inv) => { const f = S.users.get(inv); if (f && f.app && f.app.name) out.push([inv, (r && r.at) || 0, f]); });
+  return out.sort((x, y) => x[1] - y[1]);
 }
+function validInvites() { return allInvites().slice(0, INVITE_MAX).map(x => x[0]); }
+function extraInvites() { return allInvites().slice(INVITE_MAX).filter(x => (+x[2].moonsOpen || 0) > 0).slice(0, INVITE_EXTRA_MAX).map(x => x[0]); }
+const inviteMoons = () => validInvites().length * INVITE_MOONS + extraInvites().length * INVITE_EXTRA;
 const inviteLink = () => location.origin + location.pathname + '?invito=' + encodeURIComponent(me);
 const hasExtra = (u, k) => !!(u && u.extra && u.extra[k] && u.extra[k].name);
 const paidSlots = () => Math.max(0, Math.min(MAX_EXTRA, Math.floor(+S.paid || 0)));
@@ -190,7 +194,7 @@ function openBox(s) {
     : (elapsed(s, me) === null ? 'Avvia il test per guadagnare Lune aprendo l\'app.' : '');
   return '<div><button type="button" class="btn primary" data-act="openApp" data-id="' + esc(s.id) + '">▶ <span>Apri applicazione</span></button></div>' + (msg ? '<p class="small muted openmsg">' + msg.replace(/^✅ /, '✅ ') + '</p>' : '');
 }
-const invMoons = u => Math.max(Math.min(INVITE_MAX * INVITE_MOONS, Math.floor(+(u && u.moonsInv) || 0)), validInvites().length * INVITE_MOONS);
+const invMoons = u => Math.max(Math.min(INVITE_MAX * INVITE_MOONS + INVITE_EXTRA_MAX * INVITE_EXTRA, Math.floor(+(u && u.moonsInv) || 0)), inviteMoons());
 const moonTotal = u => moonBase(u) + bonusOf(u) + moonsRwOf(u) + openMoons(u) + invMoons(u);
 /* Posizione di iscrizione: quante persone con il profilo creato prima di me, più me. */
 function joinRank(id) {
@@ -291,7 +295,7 @@ function syncMoons() {
   const u = S.users.get(me); if (!u || moonWrite || busy) return;
   const patch = {}; const t = moonsEarned(); if (t > (u.moons || 0)) patch.moons = t;
   const rt = rwTotals(); if (rt.inn > Math.floor(+u.moonsRw || 0)) patch.moonsRw = rt.inn; if (rt.out > Math.floor(+u.moonsOut || 0)) patch.moonsOut = rt.out;
-  const im = validInvites().length * INVITE_MOONS; if (loaded.users && im > Math.floor(+u.moonsInv || 0)) patch.moonsInv = im;
+  const im = inviteMoons(); if (loaded.users && im > Math.floor(+u.moonsInv || 0)) patch.moonsInv = im;
   let welcome = false;
   if (loaded.users && u.nick && !u.bonus && joinRank(me) <= WELCOME_N) { patch.bonus = WELCOME_MOONS; welcome = true; }
   if (loaded.users && u.nick) {
@@ -331,7 +335,7 @@ function ruleProbe(d, o) {
     if (d.extra) { const ks = Object.keys(d.extra); for (const k of ks) { if (['x1', 'x2', 'x3'].indexOf(k) < 0) return 'chiave extra ' + k; r = chkApp(d.extra[k], 'app ' + k); if (r) return r; } }
     if (d.spent && (!Array.isArray(d.spent) || d.spent.length > 100)) return 'spent';
     const num = (k, max, mod) => { const v = g(d[k], 0); return isI(v) && v >= 0 && v <= max && (!mod || v % mod === 0) ? '' : k + '=' + v; };
-    for (const [k, mx, md] of [['moons', 100000], ['moonsSpent', 1e15, 20], ['moonsRw', 1e7], ['moonsOut', 1e7], ['moonsInv', 300, 100], ['moonsOpen', 1e6, 5], ['moonsBoost', 1e9]]) { r = num(k, mx, md); if (r) return r; }
+    for (const [k, mx, md] of [['moons', 100000], ['moonsSpent', 1e15, 20], ['moonsRw', 1e7], ['moonsOut', 1e7], ['moonsInv', 2000, 10], ['moonsOpen', 1e6, 5], ['moonsBoost', 1e9]]) { r = num(k, mx, md); if (r) return r; }
     if (d.opens && (typeof d.opens !== 'object' || Object.keys(d.opens).length > 200)) return 'opens>200';
     if (d.seen) { const s = d.seen; if (Object.keys(s).some(k => ['at', 'since', 'days'].indexOf(k) < 0)) return 'seen: campo extra'; if (!isI(s.at) || !isI(s.since) || !Array.isArray(s.days) || s.days.length > 40) return 'seen'; }
     if ([0, 20].indexOf(g(d.bonus, 0)) < 0) return 'bonus=' + d.bonus;
@@ -411,13 +415,13 @@ const stars = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
 /* ---------- Viste ---------- */
 function inviteBox(short) {
   if (!S.users.get(me)) return '';
-  const n = validInvites().length;
-  const prog = '<span class="pill ' + (n ? 'ok' : '') + '">' + n + '/' + INVITE_MAX + ' amici</span>';
-  if (short) return '<div class="card"><div class="row between"><b>Invita un amico e guadagna Lune</b>' + prog + '</div><p class="small muted">Quando un amico si registra e pubblica la sua prima app ricevi ' + INVITE_MOONS + ' 🌙.</p><div><button class="btn" data-act="invite">Invita un amico</button></div></div>';
+  const n = validInvites().length, ex = extraInvites().length;
+  const prog = '<span class="pill ' + (n ? 'ok' : '') + '">' + n + '/' + INVITE_MAX + ' amici' + (ex ? ' + ' + ex : '') + '</span>';
+  if (short) return '<div class="card"><div class="row between"><b>Invita un amico e guadagna Lune</b>' + prog + '</div><p class="small muted">Quando un amico si registra e pubblica la sua prima app ricevi ' + INVITE_MOONS + ' 🌙 (i primi ' + INVITE_MAX + ' amici), poi ' + INVITE_EXTRA + ' 🌙 per ogni amico in più.</p><div><button class="btn" data-act="invite">Invita un amico</button></div></div>';
   return '<div class="card"><div class="row between"><h2>Invita un amico</h2>' + prog + '</div>'
-    + '<p class="small muted">Ogni amico che si registra con il tuo link e pubblica la sua prima app ti regala ' + INVITE_MOONS + ' 🌙. Massimo ' + INVITE_MAX + ' amici.</p>'
+    + '<p class="small muted">I primi ' + INVITE_MAX + ' amici che si registrano con il tuo link e pubblicano la loro prima app ti regalano ' + INVITE_MOONS + ' 🌙 ciascuno. Dal quarto in poi ricevi ' + INVITE_EXTRA + ' 🌙 per ogni amico, senza limite, quando ha anche avviato il suo primo test.</p>'
     + '<div class="row"><button class="btn primary" data-act="invite">Invita un amico</button><button class="btn" data-act="copy" data-text="' + esc(inviteLink()) + '" data-msg="Link copiato!">Copia link</button></div>'
-    + '<p class="small muted">Lune guadagnate con gli inviti: ' + (n * INVITE_MOONS) + '. Gli amici contano quando hanno pubblicato la loro app.</p></div>';
+    + '<p class="small muted">Lune guadagnate con gli inviti: ' + inviteMoons() + '.</p></div>';
 }
 function exploreItems() {
   const q = S.q.trim().toLowerCase(), tab = S.xt;
@@ -910,7 +914,7 @@ const INTRO = [
   { img: 'swaps.jpg', t: 'Passo dopo passo ✅', p: 'App Android: condividete le email e aggiungetevi come tester. App iOS o Web: basta aprire il link e provare l\'app. Poi mandate uno screenshot: l\'altro conferma che l\'app è stata aperta.' },
   { emoji: '📅', t: 'Testa ogni giorno 📅', p: 'Per 14 giorni apri l\'app dal pulsante «Apri applicazione». In Scambi i filtri «Da testare» e «Testati» ti dicono cosa manca oggi.' },
   { emoji: '🌙', t: 'Guadagna Lune 🌙', p: '1 Luna per ogni giorno di test in cui apri IronBlind, più 5 Lune quando apri l\'app testata (una volta al giorno). Dopo i 14 giorni e il feedback ricevi anche la ricompensa dello sviluppatore.' },
-  { emoji: '🧩', t: 'Usa le Lune 🧩', p: '20 Lune sbloccano un\'app in più, fino a 3. Offri Lune ai tuoi tester per salire in Esplora. Ogni amico che pubblica la sua prima app ti regala 100 Lune, fino a 3 amici.' }
+  { emoji: '🧩', t: 'Usa le Lune 🧩', p: '20 Lune sbloccano un\'app in più, fino a 3. Offri Lune ai tuoi tester per salire in Esplora. I primi 3 amici che pubblicano la loro prima app ti regalano 100 Lune ciascuno, poi 10 Lune per ogni amico in più.' }
 ];
 let introI = 0;
 function closeIntro() { const m = $('#intro'); if (m) m.remove(); document.removeEventListener('keydown', introKey); }
@@ -951,8 +955,9 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261219a',
+  id: '20261221a',
   items: [
+    '👥 Inviti senza limite: i primi 3 amici valgono 100 🌙 ciascuno, poi ricevi 10 🌙 per ogni amico in più (conta quando ha avviato il suo primo test).',
     '🔒 Feedback pubblicati insieme: il feedback che lasci diventa visibile solo quando anche l\'altro lascia il suo (o dopo 7 giorni). Così nessuno è influenzato dall\'altro.',
     '🔁 Rinnova il test: se Google chiede altri 14 giorni, a scambio concluso premi «Rinnova per altri 14 giorni». Stesse app, senza rifare email e tester.',
     '📷 Screenshot rifiutato: se l\'altro preme «Non risulta», i 14 giorni ripartono da zero quando invii il nuovo screenshot.',
