@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261218e';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261219a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -386,10 +386,13 @@ function syncWatch() {
 /* Scambi ancora aperti: richieste in attesa e scambi accettati non ancora completati da entrambi. */
 const openSwaps = () => mine().filter(s => s.status !== 'declined' && !isDone(s));
 /* done = tester di quell'app (per la principale contano anche i feedback senza app indicata); n e avg = tutti i feedback ricevuti. */
+/* Feedback a pubblicazione contemporanea: un feedback è visibile agli altri solo quando anche il destinatario ha lasciato il suo sullo stesso scambio, oppure sono passati 7 giorni. */
+const FB_HOLD = 7 * DAY;
+const fbPub = f => S.fb.has(f.swapId + '_' + f.to) || Date.now() - (f.at || 0) >= FB_HOLD;
 function stats(id, a) {
   const cur = a || appsOf(id)[0] || { id: 'main', name: '' };
   let n = 0, sum = 0, done = 0;
-  S.fb.forEach(f => { if (f.to === id) { n++; sum += f.stars || 0; if (f.app ? f.app === cur.name : cur.id === 'main') done++; } });
+  S.fb.forEach(f => { if (f.to === id) { if (fbPub(f)) { n++; sum += f.stars || 0; } if (f.app ? f.app === cur.name : cur.id === 'main') done++; } });
   return { done, n, avg: n ? sum / n : 0 };
 }
 function elapsed(s, uid) { const t = ms(s.start && s.start[uid]); return t ? (Date.now() - t) / DAY : null; }
@@ -654,13 +657,13 @@ function swapsView() {
 }
 
 function fbList(uid) {
-  const a = []; S.fb.forEach(f => { if (f.to === uid) a.push(f); }); a.sort((x, y) => (y.at || 0) - (x.at || 0));
+  const a = []; S.fb.forEach(f => { if (f.to === uid && fbPub(f)) a.push(f); }); a.sort((x, y) => (y.at || 0) - (x.at || 0));
   if (!a.length) return '<p class="muted small">Nessun feedback ricevuto.</p>';
   return a.map(f => '<div class="fbitem"><div class="row between"><b>' + esc(nameOf(f.from)) + '</b><span class="small muted mono">' + fmtD(f.at || Date.now()) + '</span></div><span class="st ' + rcls(f.stars) + '" aria-label="' + f.stars + ' stelle su 5">' + stars(f.stars) + '</span>' + (f.text ? '<p class="desc">' + esc(f.text) + '</p>' : '') + '</div>').join('');
 }
 /* Feedback ricevuti: riga compatta con titolo, ★ media · conteggio e freccia; l'elenco si apre e si chiude. */
 function fbBlock(uid) {
-  const a = []; S.fb.forEach(f => { if (f.to === uid) a.push(f); });
+  const a = []; S.fb.forEach(f => { if (f.to === uid && fbPub(f)) a.push(f); });
   if (!a.length) return '<section class="card"><h3>Feedback ricevuti</h3>' + fbList(uid) + '</section>';
   const avg = a.reduce((s, f) => s + (+f.stars || 0), 0) / a.length, open = !!S.fbOpen;
   return '<section class="card fbblock"><button type="button" class="fbhd" data-act="fbToggle" aria-expanded="' + open + '" aria-controls="fbls"><span class="fbt">Feedback ricevuti</span><span class="fbbadge"><span class="fbs" aria-hidden="true">★</span> ' + avg.toFixed(1) + ' · ' + a.length + '</span><span class="fbarr" aria-hidden="true">▾</span></button>'
@@ -948,8 +951,9 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261218a',
+  id: '20261219a',
   items: [
+    '🔒 Feedback pubblicati insieme: il feedback che lasci diventa visibile solo quando anche l\'altro lascia il suo (o dopo 7 giorni). Così nessuno è influenzato dall\'altro.',
     '🔁 Rinnova il test: se Google chiede altri 14 giorni, a scambio concluso premi «Rinnova per altri 14 giorni». Stesse app, senza rifare email e tester.',
     '📷 Screenshot rifiutato: se l\'altro preme «Non risulta», i 14 giorni ripartono da zero quando invii il nuovo screenshot.',
     '⚠️ Scambi in attesa: all\'apertura e nel promemoria del giorno ti avvisiamo se ci sono scambi che aspettano una tua azione.',
@@ -1678,7 +1682,7 @@ function swapView(id) {
   step2 += '</div>';
   let step3 = '<div class="step"><h3><span class="k">3</span>Feedback reciproco</h3>';
   if (s.fb && s.fb[me]) step3 += done ? '<p class="small">Hai inviato il tuo feedback. Scambio completato: conta come un tester per entrambi.</p>'
-    : '<div class="fbw"><div class="fbt">⏳ Manca il feedback di ' + esc(nameOf(o)) + '</div><p>Hai inviato il tuo. Lo scambio si completa, e le Lune bloccate si sbloccano, solo quando lascia il suo.</p>' + fbProg(true, false) + '<button type="button" class="btn" data-act="goChat">💬 Ricordaglielo in chat</button></div>'
+    : '<div class="fbw"><div class="fbt">⏳ Manca il feedback di ' + esc(nameOf(o)) + '</div><p>Hai inviato il tuo. Lo scambio si completa, e le Lune bloccate si sbloccano, solo quando lascia il suo.</p><p>🔒 Il tuo feedback si pubblica insieme al suo' + (S.fb.get(id + '_' + me) ? ', o comunque tra ' + Math.max(1, Math.ceil((S.fb.get(id + '_' + me).at + FB_HOLD - Date.now()) / DAY)) + ' giorni' : '') + '.</p>' + fbProg(true, false) + '<button type="button" class="btn" data-act="goChat">💬 Ricordaglielo in chat</button></div>'
       + (renewOk(s) ? '<p class="small muted">Non vuoi aspettare? Puoi già rinnovare il test o chiudere lo scambio.</p>' : '');
   else if (el !== null && el >= TEST_DAYS) {
     const n = S.star[id] || 0;
@@ -1687,7 +1691,8 @@ function swapView(id) {
       + '<label for="fbtext">Commento<textarea id="fbtext" maxlength="600" placeholder="Puntualità, qualità delle segnalazioni, comunicazione"></textarea></label><div><button class="btn primary" data-act="fb" data-id="' + esc(id) + '">Invia feedback</button></div>';
   } else step3 += '<p class="small muted">Si sblocca dopo 14 giorni di test' + (el === null ? '. Avvia il tuo test per far partire il conteggio.' : ': mancano ' + Math.max(1, Math.ceil(14 - el)) + ' giorni.') + '</p>';
   const rf = S.fb.get(id + '_' + o);
-  if (rf) step3 += '<div class="fbitem"><b class="small">Feedback di ' + esc(nameOf(o)) + '</b><span class="st ' + rcls(rf.stars) + '">' + stars(rf.stars) + '</span>' + (rf.text ? '<p class="desc">' + esc(rf.text) + '</p>' : '') + '</div>';
+  if (rf && !fbPub(rf)) step3 += '<div class="fbw"><div class="fbt">🔒 ' + esc(nameOf(o)) + ' ha già lasciato il suo feedback</div><p>Lo vedrai dopo aver lasciato il tuo (o comunque tra ' + Math.max(1, Math.ceil((rf.at + FB_HOLD - Date.now()) / DAY)) + ' giorni). I feedback si pubblicano insieme, così nessuno è influenzato dall\'altro.</p></div>';
+  else if (rf) step3 += '<div class="fbitem"><b class="small">Feedback di ' + esc(nameOf(o)) + '</b><span class="st ' + rcls(rf.stars) + '">' + stars(rf.stars) + '</span>' + (rf.text ? '<p class="desc">' + esc(rf.text) + '</p>' : '') + '</div>';
   step3 += '</div>';
   const chat = '<div class="step"><h3>Chat</h3><div class="chat"><div id="msgs"></div><form id="cf" class="send" autocomplete="off"><input id="msg" maxlength="200" placeholder="Scrivi a ' + esc(nameOf(o)) + ' (max 200 caratteri)" aria-label="Messaggio, massimo 200 caratteri"><button class="btn primary" type="submit">Invia</button></form></div></div>';
   const closeBox = done ? '' : '<div class="card"><p class="small muted">Se l\'altro non risponde più puoi chiudere lo scambio. La tua app si libera e potrai cambiarla.</p>'
