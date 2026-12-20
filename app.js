@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -288,6 +288,7 @@ const linkAdmBox = (uid, a) => !isAdminUser() ? '' : '<div class="admbox"><span 
 /* Testi della vetrina per piattaforma: Play Store, App Store o sito web. */
 const storeName = a => isWeb(a) ? '' : isIos(a) ? 'App Store' : 'Google Play';
 const storeOnline = a => isWeb(a) ? '✅ Sito online' : '✅ Online su ' + storeName(a);
+const storeChip = a => isWeb(a) ? '✓ Sito online' : '✓ ' + storeName(a);
 const storeBtn = (a, own) => isWeb(a) ? (own ? '▶ Vedi il sito' : '▶ Apri il sito') : (own ? '▶ Vedi su ' : '▶ Apri su ') + storeName(a);
 const isPubApp = (uid, a) => !!(a && a.pub && storeRe(a).test(a.store || '') && !S.hidden.has(uid + '_' + a.id));
 /* Vetrina permanente: le app pubblicate restano in Recensioni/Esplora anche dopo aver svuotato o concluso lo slot (raccolta showcase, id uid_idApp, nessun limite). */
@@ -462,17 +463,18 @@ function inviteBox(short) {
 /* Voto medio e pulsante «Vota l'app» sotto ogni app in vetrina. */
 function voteBox(uid, a, own, full) {
   const l = votesOf(uid, a), n = l.length, rw = vrwOf(uid, a), id = vidOf(uid, appKey(a), me), p = S.vp.get(id), pr = S.vpriv.get(id), pv = S.votes.get(id);
-  let h = '<div class="vbox">' + (n ? '<div class="vscore"><b>★ ' + fmtAvg(voteAvg(l)) + '<small>/10</small></b><span class="small muted"><b>' + n + '</b> <span>' + (n === 1 ? 'voto confermato' : 'voti confermati') + '</span></span></div>' : '<p class="small muted">Ancora nessun voto.</p>');
-  if (full && n) h += l.slice().sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 3).map(v => '<div class="vrv"><div class="row"><b>' + esc(nameOf(v.voter)) + '</b><span class="vv">' + v.stars + '/10</span></div>' + (v.c ? '<div class="small">' + esc(v.c) + '</div>' : '') + '</div>').join('');
+  const vk = uid + '_' + a.id, vo = !!(S.vx && S.vx[vk]), lbl = '<span class="small muted"><b>' + n + '</b> <span>' + (n === 1 ? 'voto confermato' : 'voti confermati') + '</span></span>';
+  let h = '<div class="vbox">' + (n ? (full ? '<div class="row"><button type="button" class="vpill" data-act="vtoggle" data-k="' + esc(vk) + '" aria-expanded="' + vo + '"><span class="vst">★</span><b>' + fmtAvg(voteAvg(l)) + '</b>' + lbl + '<i class="vch" aria-hidden="true">▾</i></button></div>' : '<div class="vscore"><b>★ ' + fmtAvg(voteAvg(l)) + '<small>/10</small></b>' + lbl + '</div>') : '<p class="small muted">Ancora nessun voto.</p>');
+  if (full && n) h += '<div class="vlist' + (vo ? ' open' : '') + '">' + l.slice().sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 10).map(v => '<div class="vrv"><div class="row"><b>' + esc(nameOf(v.voter)) + '</b><span class="vv">' + v.stars + '/10</span></div>' + (v.c ? '<div class="small">' + esc(v.c) + '</div>' : '') + '</div>').join('') + '</div>';
   if (!own) {
     if (p && p.st === 'ok') h += '<div class="row"><span class="pill ok">✅ <span>Hai votato</span> <b>' + ((pr && pr.stars) || (pv && pv.stars) || '') + '/10</b></span></div>';
     else if (vpLive(p)) h += '<div class="row"><span class="pill warn">⏳ <span>Voto in attesa di conferma</span></span></div>';
     else {
       if (p && p.st === 'no') h += '<div class="row"><span class="pill bad"><span>Non risulta l\'installazione</span></span></div>';
       else if (p && p.st === 'wait') h += '<div class="row"><span class="pill warn"><span>Conferma scaduta</span></span></div>';
-      h += '<div class="row"><button type="button" class="btn primary" data-act="voteOpen" data-id="' + esc(uid) + '" data-a="' + esc(a.id) + '">' + (p ? '📷 <span>Invia un altro screenshot</span>' : '⭐ <span>Vota l\'app</span>') + '</button>' + (rw ? '<span class="rwb in">Guadagna +' + rw + ' 🌙</span>' : '') + '</div>';
+      h += '<div class="row"><button type="button" class="btn' + (full ? '' : ' primary') + '" data-act="voteOpen" data-id="' + esc(uid) + '" data-a="' + esc(a.id) + '">' + (p ? '📷 <span>Invia un altro screenshot</span>' : '⭐ <span>Vota l\'app</span>') + '</button>' + (rw ? '<span class="rwb in">Guadagna +' + rw + ' 🌙</span>' : '') + '</div>';
     }
-  } else h += '<div class="row"><button type="button" class="btn ghost sm" data-act="' + (a.kept ? 'vbudget' : 'budget') + '" data-a="' + esc(a.id) + '">🌙 <span>Ricompensa per i voti</span></button>' + (rw ? '<span class="small muted"><b>' + rw + ' 🌙</b> <span>per ogni voto</span></span>' : '') + '</div>';
+  } else h += '<div class="row"><button type="button" class="btn ' + (full ? '' : 'ghost ') + 'sm" data-act="' + (a.kept ? 'vbudget' : 'budget') + '" data-a="' + esc(a.id) + '">🌙 <span>Ricompensa per i voti</span></button>' + (rw ? '<span class="small muted"><b>' + rw + ' 🌙</b> <span>per ogni voto</span></span>' : '') + '</div>';
   return h + '</div>';
 }
 /* Il proprietario vede solo lo screenshot: il voto resta nascosto finché non conferma. */
@@ -496,7 +498,7 @@ function voteSheet() {
     + '<label for="v-c">Commento (facoltativo)<textarea id="v-c" maxlength="140" rows="2" placeholder="Una riga per chi scopre l\'app">' + esc(v.c || '') + '</textarea><span class="field-note" id="c-v-c">' + (v.c || '').length + '/140</span></label>'
     + (rw ? '<div class="banner">🌙 <span>Se il proprietario conferma l\'installazione ricevi</span> <b>+' + rw + ' 🌙</b></div>' : '')
     + '<div class="row"><button type="button" class="btn primary" data-act="voteStep" data-s="2">Avanti</button><button type="button" class="btn ghost" data-act="sheetClose">Annulla</button></div>');
-  const s2 = step(2, '<div class="lab-t">Prova di installazione</div><p class="small">Carica uno screenshot della pagina su Google Play con i pulsanti «Disinstalla» e «Apri», oppure dell\'app aperta sul tuo telefono.</p>'
+  const s2 = step(2, '<div class="lab-t">Prova di installazione</div><p class="small">' + (isWeb(a) ? 'Carica uno screenshot del sito aperto sul tuo dispositivo.' : isIos(a) ? 'Carica uno screenshot della pagina su App Store con il pulsante «Apri», oppure dell\'app aperta sul tuo iPhone.' : 'Carica uno screenshot della pagina su Google Play con i pulsanti «Disinstalla» e «Apri», oppure dell\'app aperta sul tuo telefono.') + '</p>'
     + '<div class="drop"><img class="vshot" id="v-pv" alt=""' + (v.img ? ' src="' + v.img + '"' : ' hidden') + '><span class="small muted" id="v-dt">' + (v.img ? 'Screenshot pronto' : 'Nessuno screenshot scelto') + '</span><button type="button" class="btn sm" data-act="pickFile" data-k="votein">Scegli screenshot</button></div>'
     + '<div class="banner">🔒 <b>Il proprietario vedrà solo lo screenshot, non il tuo voto.</b> <span>Il voto compare in vetrina dopo la sua conferma.</span></div>'
     + '<div class="row"><button type="button" class="btn primary" id="v-send" data-act="voteSend"' + (v.img ? '' : ' disabled') + '>Invia per conferma</button><button type="button" class="btn ghost" data-act="voteStep" data-s="1">Indietro</button></div>');
@@ -599,18 +601,20 @@ function reviewItems() {
     if (!isPubApp(id, a)) return;
     if (q && (a.name + ' ' + u.nick + ' ' + (a.cat || '')).toLowerCase().indexOf(q) < 0) return;
     /* Ordine: chi offre di più per il voto, poi chi ha meno voti, poi le più recenti. Una ricompensa senza voti ancora confermati conta al massimo 10 🌙, per non premiare promesse vuote. Il boost non conta qui: ha la sua fascia «In evidenza». */
-    const vn = votesOf(id, a).length, rw = vrwOf(id, a), bx = boostOf(id, a.id);
-    arr.push({ id, u, a, own: id === me, bo: bx && bRun(bx) ? bx : null, bw: bx && !bRun(bx) ? bx : null, vr: vn ? rw : Math.min(rw, 10), vn });
+    const vl = votesOf(id, a), vn = vl.length, rw = vrwOf(id, a), bx = boostOf(id, a.id), f = S.rf || 'rec', pl = isIos(a) ? 'ios' : isWeb(a) ? 'web' : 'and';
+    if ((f === 'and' || f === 'ios' || f === 'web') && pl !== f) return;
+    if (f === 'rw' && !rw) return;
+    arr.push({ id, u, a, own: id === me, bo: bx && bRun(bx) ? bx : null, bw: bx && !bRun(bx) ? bx : null, vr: vn ? rw : Math.min(rw, 10), vn, av: vn ? voteAvg(vl) : -1 });
   }); });
-  arr.sort((x, y) => y.vr - x.vr || x.vn - y.vn || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
-  if (!arr.length) return '<div class="empty"><h3>' + (q ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link di Google Play, la sua app compare qui.') + '</p></div>';
-  return arr.map(x => '<article class="card app" id="rc-' + esc(x.id + '_' + x.a.id) + '"><div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
-    + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + storeOnline(x.a) + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
+  const rec = x => x.u.updatedAt || x.u.createdAt || 0, fs = S.rf || 'rec';
+  arr.sort((x, y) => fs === 'vot' ? y.av - x.av || y.vn - x.vn || rec(y) - rec(x) : fs === 'new' ? rec(y) - rec(x) : y.vr - x.vr || x.vn - y.vn || rec(y) - rec(x));
+  if (!arr.length) return '<div class="empty"><h3>' + (q || (S.rf && S.rf !== 'rec') ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : S.rf && S.rf !== 'rec' ? 'Prova con un altro filtro.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link dello store o del sito, la sua app compare qui.') + '</p></div>';
+  return arr.map(x => '<article class="card app" id="rc-' + esc(x.id + '_' + x.a.id) + '"><div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div>' + (x.own ? '<button type="button" class="mngb" data-act="vmng" data-a="' + esc(x.a.id) + '" aria-label="Gestisci vetrina">⚙️</button>' : '') + '</div>'
+    + '<div class="rchips"><span class="rch">' + esc(x.a.cat || 'Altro') + '</span><span class="rch ok">' + storeChip(x.a) + '</span>' + (x.own ? '<span class="rch own">La tua app</span>' : '') + '</div>'
     + (x.bo && x.bo.d ? '<p class="bpromo">' + esc(x.bo.d) + '</p>' : '')
     + (x.a.pdesc ? '<p class="desc">' + esc(x.a.pdesc) + '</p>' : '')
-    + (x.own && !x.a.pdesc ? '<div class="tip"><span><b>✍️ Aggiungi una descrizione per la vetrina.</b> Senza testo la tua app si presenta solo con il nome e l\'icona.</span><button type="button" class="btn primary" data-act="pdescEdit" data-a="' + esc(x.a.id) + '">Aggiungi descrizione</button></div>' : '')
-    + (x.own ? '<div class="boxinfo' + (x.bo || x.bw ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + Math.max(1, boostPos(x.bo)) + 'ª posizione</span>' : x.bw ? '<span class="small">⏳ Slot prenotato: parte tra ' + fmtLeft((+x.bw.at || 0) - Date.now()) + ' · ' + x.bw.m + ' 🌙 impegnate</span>' : '') + '<button type="button" class="btn ' + (x.bo || x.bw ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo || x.bw ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
-    + voteBox(x.id, x.a, x.own, true) + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, x.own) + '</a>'
+    + (x.own && !x.a.pdesc ? '<p class="small muted">✍️ <span>Aggiungi una descrizione dal tasto</span> ⚙️</p>' : '')
+    + voteBox(x.id, x.a, x.own, true) + '<div class="row"><a class="btn primary" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, x.own) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
 }
 /* Fascia «In evidenza»: le app con uno slot attivo (max 10), come «Chi aiuta di più». Toccando un'app si va alla sua scheda. */
@@ -618,12 +622,34 @@ function boostStrip() {
   const top = boostTop().filter(b => pubAppsOf(b.uid).some(a => a.id === b.id));
   const free = Math.max(0, BOOST_SLOTS - top.length);
   return '<section class="tophd card"><div class="row between"><h3>🚀 In evidenza</h3><span class="topmo"><span>Slot</span> ' + top.length + '/' + BOOST_SLOTS + '</span></div><div class="topstrip">'
-    + top.map((b, i) => { const a = pubAppsOf(b.uid).find(x => x.id === b.id); return '<button type="button" class="topdv' + (b.uid === me ? ' mine' : '') + '" data-act="bstPick" data-k="' + esc(b.uid + '_' + b.id) + '"><span class="topic">' + appIc(a, '') + '<span class="topmed" aria-hidden="true">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : '<span class="topnum">' + (i + 1) + '</span>') + '</span></span><span class="topn">' + esc(a.name) + '</span><span class="small muted">' + b.m + ' 🌙</span></button>'; }).join('')
-    + Array.from({ length: free }, () => '<span class="topdv free" aria-hidden="true"><span class="topic"><span class="topfree">＋</span></span><span class="topn"><span>Libero</span></span><span class="small muted"><span>da</span> ' + BOOST_MIN + ' 🌙</span></span>').join('')
+    + top.map((b, i) => { const a = pubAppsOf(b.uid).find(x => x.id === b.id); return '<button type="button" class="topdv' + (b.uid === me ? ' mine' : '') + '" data-act="bstPick" data-k="' + esc(b.uid + '_' + b.id) + '"><span class="topic">' + appIc(a, '') + '<span class="topmed" aria-hidden="true">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : '<span class="topnum">' + (i + 1) + '</span>') + '</span></span><span class="topn">' + esc(shortN(a.name)) + '</span><span class="bcost">' + b.m + ' 🌙</span></button>'; }).join('')
+    + Array.from({ length: Math.min(free, 3) }, () => '<button type="button" class="topdv free" data-act="bstFree"><span class="topic"><span class="topfree">＋</span></span><span class="topn"><span>Promuovi</span></span><span class="small muted"><span>da</span> ' + BOOST_MIN + ' 🌙</span></button>').join('')
     + '</div></section>';
 }
-const reviewsView = () => '<section class="card"><h2>Recensioni</h2><div class="rnote"><b>Dai una mano a chi sviluppa.</b> Recensire un\'app della community aiuta e supporta chi l\'ha creata. Non offriamo ricompense: per noi la recensione è un diritto di chi usa l\'app e deve essere il più sincera possibile. Scrivi solo ciò che pensi davvero.</div><div class="rwarn"><b>⚠️ Solo app che hanno superato il test chiuso</b>In questa sezione vanno inserite soltanto le app che hanno già superato il test chiuso di Google Play e sono pubblicate. Le app non ancora pubblicate verranno rimosse dalla vetrina.</div><div class="rnote"><b>Voti in IronBlind.</b> Il voto da 1 a 10 è interno a IronBlind e non è una recensione su Google Play: serve a far conoscere meglio le app. Chi vota allega lo screenshot dell\'installazione e il proprietario può offrire Lune dopo averla confermata. Le recensioni sullo store restano libere e senza ricompense.</div></section>'
-  + '<div class="grid2"><label for="rq">Cerca un\'app<input id="rq" type="search" value="' + esc(S.rq || '') + '" placeholder="Nome, categoria o sviluppatore"></label></div>' + boostStrip() + '<div id="rlist">' + reviewItems() + '</div>';
+/* Filtri rapidi di Recensioni: ordinamenti e piattaforma. */
+const RF = [['rec', 'Più ricompensa'], ['vot', 'Più votate'], ['new', 'Recenti'], ['rw', 'Con ricompensa'], ['and', 'Android'], ['ios', 'iOS'], ['web', 'Siti']];
+const rfBar = () => RF.map(f => '<button type="button" class="rfc' + ((S.rf || 'rec') === f[0] ? ' on' : '') + '" data-act="rfilt" data-f="' + f[0] + '">' + f[1] + '</button>').join('');
+function rfDraw() { const b = $('#rflt'), l = $('#rlist'); if (b) b.innerHTML = rfBar(); if (l) l.innerHTML = reviewItems(); }
+/* Regole e voti: tutto il testo informativo, in una finestra. */
+function openRules() {
+  const r = (e, t, d) => '<div class="rrule"><span class="re">' + e + '</span><span><b>' + t + '</b><span>' + d + '</span></span></div>';
+  openModal('Regole e voti', r('⚠️', 'Solo app e siti già online', 'In questa sezione vanno solo app già pubblicate su Google Play o App Store e siti già online. Per le app Android serve aver superato il test chiuso. Le altre verranno rimosse dalla vetrina.')
+    + r('⭐', 'Voti in IronBlind', 'Il voto da 1 a 10 è interno a IronBlind e non è una recensione sullo store. Chi vota allega la prova di installazione (per un sito, di utilizzo) e il proprietario può offrire Lune dopo averla confermata.')
+    + r('✍️', 'Recensioni sugli store', 'Su Google Play e App Store restano libere e senza ricompense.')
+    + '<div><button type="button" class="btn primary" data-act="aboutClose">Ho capito</button></div>');
+}
+/* Strumenti del proprietario, fuori dalla card pubblica. */
+function openMng(aid) {
+  const a = pubAppsOf(me).find(x => x.id === aid); if (!a) return;
+  const bi = boostInfo(aid), cur = bi.cur, rw = vrwOf(me, a), go = (to, cls, t) => '<button type="button" class="btn' + cls + '" data-act="vmgo" data-to="' + to + '" data-a="' + esc(aid) + '">' + t + '</button>';
+  const row = (k, v, btn) => '<div class="mrow"><b>' + k + '</b><div class="small muted">' + v + '</div>' + btn + '</div>';
+  openModal('Gestisci vetrina', row('✍️ <span>Descrizione</span>', a.pdesc ? 'Presente: compare nella tua card pubblica.' : 'Manca: senza testo la tua app si presenta solo con il nome e l\'icona.', go('pdesc', a.pdesc ? '' : ' primary', a.pdesc ? 'Modifica descrizione' : 'Aggiungi descrizione'))
+    + row('🚀 <span>In evidenza</span>', bi.run ? '🚀 In evidenza ancora ' + boostLeft(cur) + ' · ' + cur.m + ' 🌙 impegnate · ' + Math.max(1, boostPos(cur)) + 'ª posizione' : bi.wait ? '⏳ Slot prenotato: parte tra ' + fmtLeft((+cur.at || 0) - Date.now()) + ' · ' + cur.m + ' 🌙 impegnate' : 'Non è in evidenza.', go('boost', '', cur ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza'))
+    + row('🌙 <span>Ricompensa per i voti</span>', rw ? '<b>' + rw + ' 🌙</b> <span>per ogni voto</span>' : 'Nessuna ricompensa per i voti.', go('rw', '', '🌙 <span>Ricompensa per i voti</span>')));
+}
+const shortN = s => { s = String(s || ''); return s.length > 9 ? s.slice(0, 8) + '…' : s; };
+const reviewsView = () => '<h2 class="rtitle">Recensioni</h2><div class="rbar"><span class="rbt"><b>Solo app e siti online</b> · <span>Voti interni 1–10, separati dagli store</span></span><button type="button" class="rlk" data-act="rulesOpen">Leggi regole</button></div>'
+  + '<input id="rq" class="rsrch" type="search" value="' + esc(S.rq || '') + '" placeholder="Cerca un\'app" aria-label="Cerca un\'app"><div class="rflt" id="rflt">' + rfBar() + '</div>' + boostStrip() + '<div id="rlist">' + reviewItems() + '</div>';
 /* Le mie app con la ricompensa attuale e l'accesso alla Gestione Budget. */
 function ownRw() {
   const l = appsOf(me); if (!l.length) return '';
@@ -2080,6 +2106,18 @@ document.addEventListener('click', async e => {
     if (act === 'pdescEdit') { openPdesc(b.dataset.a); return; }
     if (act === 'pdescClose') { closePdesc(); return; }
     if (act === 'pdescSave') { await pdescSave(); return; }
+    if (act === 'rulesOpen') { openRules(); return; }
+    if (act === 'rfilt') { S.rf = b.dataset.f; rfDraw(); return; }
+    if (act === 'vtoggle') { const k = b.dataset.k; S.vx = S.vx || {}; S.vx[k] = !S.vx[k]; b.setAttribute('aria-expanded', String(!!S.vx[k])); const l = b.closest('.vbox'); const ls = l && l.querySelector('.vlist'); if (ls) ls.classList.toggle('open', !!S.vx[k]); return; }
+    if (act === 'vmng') { openMng(b.dataset.a); return; }
+    if (act === 'vmgo') {
+      const to = b.dataset.to, aid = b.dataset.a; closeAbout();
+      if (to === 'pdesc') openPdesc(aid);
+      else if (to === 'boost') openBoost(aid);
+      else { const ap = pubAppsOf(me).find(x => x.id === aid); S.route = { t: ap && ap.kept ? 'vbudget' : 'budget', aid }; S.rwv = undefined; render(true); window.scrollTo(0, 0); }
+      return;
+    }
+    if (act === 'bstFree') { const l = pubAppsOf(me).filter(x => isPubApp(me, x) && !boostOf(me, x.id)); if (l.length) openBoost(l[0].id); else toast('Non hai app in vetrina da mettere in evidenza.'); return; }
     if (act === 'bstPick') { let e = document.getElementById('rc-' + b.dataset.k); if (!e && S.rq) { S.rq = ''; render(); e = document.getElementById('rc-' + b.dataset.k); } if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (act === 'boostOpen') { openBoost(b.dataset.a); return; }
     if (act === 'boostClose') { closeBoost(); return; }
