@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261222c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261223a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -28,6 +28,7 @@ let app, auth, db, me = null, busy = false, dirty = false, firstRoute = false;
 let dataUnsubs = [], subUnsubs = [], subKey = '', msgs = [], tt;
 const msgWatch = new Map(), msgFirst = new Set();
 S.lastMsg = new Map();
+Object.assign(S, { votes: new Map(), vrw: new Map(), vpv: new Map(), vpo: new Map(), vp: new Map(), vpriv: new Map(), vote: null });
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 3600); }
 function toastErr(e) {
@@ -148,8 +149,22 @@ function rwTotals() {
     if (sw.fb && sw.fb[me]) inn += rwOf(sw, o);
     const p = rwOf(sw, me); if (p) { if (sw.fb && sw.fb[o]) out += p; else { lock += p; const k = aidOf(sw, me) || 'main'; lockBy[k] = (lockBy[k] || 0) + p; } }
   });
+  /* Voti in vetrina: chi vota guadagna la ricompensa a conferma avvenuta; il proprietario la paga, e finché non risponde le Lune restano bloccate. */
+  S.vp.forEach(p => { const r = vpRw(p); if (!r) return; if (p.st === 'ok') { if (p.voter === me) inn += r; if (p.owner === me) out += r; } else if (p.owner === me && vpLive(p)) { lock += r; lockBy.vote = (lockBy.vote || 0) + r; } });
   return { inn, out, lock, lockBy };
 }
+/* ---------- Voti in vetrina: voto da 1 a 10 con prova di installazione confermata dal proprietario ---------- */
+const VOTE_DAYS = 7, VRW_MAX = 1000000;
+const appKey = a => { const t = (a && a.store) || ''; let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const vidOf = (o, k, v) => o + '_' + k + '_' + v;
+const vpLive = p => !!(p && p.st === 'wait' && Date.now() - (p.at || 0) < VOTE_DAYS * DAY);
+const vpRw = p => Math.max(0, Math.min(VRW_MAX, Math.floor(+(p && p.rw) || 0)));
+const votesOf = (uid, a) => { const k = appKey(a), l = []; S.votes.forEach(v => { if (v && v.owner === uid && v.key === k && v.stars >= 1 && v.stars <= 10) l.push(v); }); return l; };
+const voteAvg = l => l.reduce((t, v) => t + v.stars, 0) / (l.length || 1);
+const fmtAvg = n => { const t = (Math.round(n * 10) / 10).toFixed(1); return lang() === 'en' ? t : t.replace('.', ','); };
+const vrwOf = (uid, a) => { const d = S.vrw.get(uid + '_' + appKey(a)); return d ? Math.max(0, Math.min(VRW_MAX, Math.floor(+d.n) || 0)) : 0; };
+const vpending = () => { const l = []; S.vpo.forEach((p, id) => { if (vpLive(p)) l.push(Object.assign({ id }, p)); }); return l.sort((x, y) => (x.at || 0) - (y.at || 0)); };
+const SHOT_RE = /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+$/;
 const rwReward = a => Math.max(0, Math.min(REWARD_MAX, Math.floor(+(a && a.reward) || 0)));
 const rwCount = aid => mine().filter(sw => sw.status !== 'declined' && aidOf(sw, me) === aid).length;
 /* Tester che ti servono ancora = 12, meno gli esterni dichiarati, meno gli scambi già presi su IronBlind. */
@@ -428,6 +443,57 @@ function inviteBox(short) {
     + '<div class="row"><button class="btn primary" data-act="invite">Invita un amico</button><button class="btn" data-act="copy" data-text="' + esc(inviteLink()) + '" data-msg="Link copiato!">Copia link</button></div>'
     + '<p class="small muted">Lune guadagnate con gli inviti: ' + inviteMoons() + '.</p></div>';
 }
+/* Voto medio e pulsante «Vota l'app» sotto ogni app in vetrina. */
+function voteBox(uid, a, own, full) {
+  const l = votesOf(uid, a), n = l.length, rw = vrwOf(uid, a), id = vidOf(uid, appKey(a), me), p = S.vp.get(id), pr = S.vpriv.get(id), pv = S.votes.get(id);
+  let h = '<div class="vbox">' + (n ? '<div class="vscore"><b>★ ' + fmtAvg(voteAvg(l)) + '<small>/10</small></b><span class="small muted"><b>' + n + '</b> <span>' + (n === 1 ? 'voto confermato' : 'voti confermati') + '</span></span></div>' : '<p class="small muted">Ancora nessun voto.</p>');
+  if (full && n) h += l.slice().sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 3).map(v => '<div class="vrv"><div class="row"><b>' + esc(nameOf(v.voter)) + '</b><span class="vv">' + v.stars + '/10</span></div>' + (v.c ? '<div class="small">' + esc(v.c) + '</div>' : '') + '</div>').join('');
+  if (!own) {
+    if (p && p.st === 'ok') h += '<div class="row"><span class="pill ok">✅ <span>Hai votato</span> <b>' + ((pr && pr.stars) || (pv && pv.stars) || '') + '/10</b></span></div>';
+    else if (vpLive(p)) h += '<div class="row"><span class="pill warn">⏳ <span>Voto in attesa di conferma</span></span></div>';
+    else {
+      if (p && p.st === 'no') h += '<div class="row"><span class="pill bad"><span>Non risulta l\'installazione</span></span></div>';
+      else if (p && p.st === 'wait') h += '<div class="row"><span class="pill warn"><span>Conferma scaduta</span></span></div>';
+      h += '<div class="row"><button type="button" class="btn primary" data-act="voteOpen" data-id="' + esc(uid) + '" data-a="' + esc(a.id) + '">' + (p ? '📷 <span>Invia un altro screenshot</span>' : '⭐ <span>Vota l\'app</span>') + '</button>' + (rw ? '<span class="rwb in">Guadagna +' + rw + ' 🌙</span>' : '') + '</div>';
+    }
+  } else if (!a.kept) h += '<div class="row"><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '">🌙 <span>Ricompensa per i voti</span></button>' + (rw ? '<span class="small muted"><b>' + rw + ' 🌙</b> <span>per ogni voto</span></span>' : '') + '</div>';
+  return h + '</div>';
+}
+/* Il proprietario vede solo lo screenshot: il voto resta nascosto finché non conferma. */
+function voteInbox() {
+  const l = vpending(); if (!l.length) return '';
+  return '<section class="card vinbox"><h3>⭐ <span>Voti da confermare</span></h3><p class="small muted">Controlla solo lo screenshot: se l\'app risulta installata, conferma. Il voto non lo vedi, così non ti influenza.</p>'
+    + l.map(p => { const a = pubAppsOf(me).find(x => appKey(x) === p.key), r = vpRw(p);
+      return '<div class="box"><div class="row between"><b>' + esc(nameOf(p.voter)) + '</b><span class="small muted">' + esc(a ? a.name : '') + '</span></div>'
+        + (typeof p.img === 'string' && SHOT_RE.test(p.img) ? '<img class="vshot" alt="" src="' + p.img + '">' : '')
+        + '<p class="small">🔒 <span>Non vedrai il voto.</span> ' + (r ? '<span>Se confermi paghi</span> <b>' + r + ' 🌙</b>' : '<span>Nessuna ricompensa per questo voto.</span>') + '</p>'
+        + '<div class="row"><button type="button" class="btn primary" data-act="voteOk" data-id="' + esc(p.id) + '">✅ <span>Installazione confermata</span></button><button type="button" class="btn" data-act="voteNo" data-id="' + esc(p.id) + '">❌ <span>Non risulta</span></button></div></div>'; }).join('') + '</section>';
+}
+/* Passi per votare: 1 voto e commento, 2 screenshot di installazione. */
+function voteSheet() {
+  const v = S.vote; if (!v) return '';
+  const a = pubAppsOf(v.uid).find(x => x.id === v.aid); if (!a) return '';
+  const rw = vrwOf(v.uid, a), st = v.step || 1;
+  const step = (n, body) => '<div data-vs="' + n + '"' + (st === n ? '' : ' hidden') + '>' + body + '</div>';
+  const chips = Array.from({ length: 10 }, (_, i) => '<button type="button" class="vchip" data-act="voteStar" data-n="' + (i + 1) + '" aria-pressed="' + (v.stars === i + 1) + '">' + (i + 1) + '</button>').join('');
+  const s1 = step(1, '<div class="lab-t">Da 1 a 10, quanto ti è piaciuta?</div><div class="vscale">' + chips + '</div>'
+    + '<label for="v-c">Commento (facoltativo)<textarea id="v-c" maxlength="140" rows="2" placeholder="Una riga per chi scopre l\'app">' + esc(v.c || '') + '</textarea><span class="field-note" id="c-v-c">' + (v.c || '').length + '/140</span></label>'
+    + (rw ? '<div class="banner">🌙 <span>Se il proprietario conferma l\'installazione ricevi</span> <b>+' + rw + ' 🌙</b></div>' : '')
+    + '<div class="row"><button type="button" class="btn primary" data-act="voteStep" data-s="2">Avanti</button><button type="button" class="btn ghost" data-act="sheetClose">Annulla</button></div>');
+  const s2 = step(2, '<div class="lab-t">Prova di installazione</div><p class="small">Carica uno screenshot della pagina su Google Play con i pulsanti «Disinstalla» e «Apri», oppure dell\'app aperta sul tuo telefono.</p>'
+    + '<div class="drop"><img class="vshot" id="v-pv" alt=""' + (v.img ? ' src="' + v.img + '"' : ' hidden') + '><span class="small muted" id="v-dt">' + (v.img ? 'Screenshot pronto' : 'Nessuno screenshot scelto') + '</span><button type="button" class="btn sm" data-act="pickFile" data-k="votein">Scegli screenshot</button></div>'
+    + '<div class="banner">🔒 <b>Il proprietario vedrà solo lo screenshot, non il tuo voto.</b> <span>Il voto compare in vetrina dopo la sua conferma.</span></div>'
+    + '<div class="row"><button type="button" class="btn primary" id="v-send" data-act="voteSend"' + (v.img ? '' : ' disabled') + '>Invia per conferma</button><button type="button" class="btn ghost" data-act="voteStep" data-s="1">Indietro</button></div>');
+  return '<div class="asbg" data-k="vote"><div class="slot assheet" role="dialog" aria-label="Vota l\'app"><div class="row between"><div><h3>' + esc(a.name) + '</h3><span class="small muted sub">' + (st === 1 ? 'Passo 1 di 2 · Il tuo voto' : 'Passo 2 di 2 · Prova di installazione') + '</span></div><button type="button" class="btn ghost sm" data-act="sheetClose" aria-label="Chiudi">✕</button></div>'
+    + '<div class="steps" aria-hidden="true"><i class="on"></i><i' + (st === 2 ? ' class="on"' : '') + '></i></div>' + s1 + s2 + '</div></div>';
+}
+/* Profilo: voti ricevuti dalle app in vetrina. */
+function voteSummary(uid) {
+  const l = pubAppsOf(uid).filter(a => isPubApp(uid, a)).map(a => ({ a, v: votesOf(uid, a) })).filter(x => x.v.length); if (!l.length) return '';
+  const all = [].concat(...l.map(x => x.v));
+  return '<section class="card"><div class="row between"><h3>⭐ <span>Voti ricevuti</span></h3><span class="pill ok">★ ' + fmtAvg(voteAvg(all)) + '<small>/10</small></span></div>'
+    + l.map(x => '<div class="row between small"><span>' + esc(x.a.name) + '</span><span><b>★ ' + fmtAvg(voteAvg(x.v)) + '</b>/10 · <b>' + x.v.length + '</b> <span>' + (x.v.length === 1 ? 'voto' : 'voti') + '</span></span></div>').join('') + '</section>';
+}
 function exploreItems() {
   const q = S.q.trim().toLowerCase(), tab = S.xt;
   const mineApps = appsOf(me);
@@ -472,7 +538,7 @@ function exploreItems() {
     let state = '', extra = '';
     if (pubd) {
       state = '<span class="pill ok">' + storeOnline(x.a) + '</span>';
-      extra = '<div class="row"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, true) + '</a>' + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a);
+      extra = voteBox(x.id, x.a, x.own, false) + '<div class="row"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, true) + '</a>' + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a);
     } else if (build) {
       state = '<span class="pill build">🚧 Nel Cantiere</span>';
       const bi = buildInfo(x.a), act2 = Math.max(0, Math.min(12, bi.n));
@@ -526,10 +592,10 @@ function reviewItems() {
     + (x.a.pdesc ? '<p class="desc">' + esc(x.a.pdesc) + '</p>' : '')
     + (x.own && !x.a.pdesc ? '<div class="tip"><span><b>✍️ Aggiungi una descrizione per la vetrina.</b> Senza testo la tua app si presenta solo con il nome e l\'icona.</span><button type="button" class="btn primary" data-act="pdescEdit" data-a="' + esc(x.a.id) + '">Aggiungi descrizione</button></div>' : '')
     + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + boostInfo(x.a.id, 0).pos + 'ª posizione</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
-    + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, x.own) + '</a>'
+    + voteBox(x.id, x.a, x.own, true) + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, x.own) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
 }
-const reviewsView = () => '<section class="card"><h2>Recensioni</h2><div class="rnote"><b>Dai una mano a chi sviluppa.</b> Recensire un\'app della community aiuta e supporta chi l\'ha creata. Non offriamo ricompense: per noi la recensione è un diritto di chi usa l\'app e deve essere il più sincera possibile. Scrivi solo ciò che pensi davvero.</div><div class="rwarn"><b>⚠️ Solo app che hanno superato il test chiuso</b>In questa sezione vanno inserite soltanto le app che hanno già superato il test chiuso di Google Play e sono pubblicate. Le app non ancora pubblicate verranno rimosse dalla vetrina.</div></section>'
+const reviewsView = () => '<section class="card"><h2>Recensioni</h2><div class="rnote"><b>Dai una mano a chi sviluppa.</b> Recensire un\'app della community aiuta e supporta chi l\'ha creata. Non offriamo ricompense: per noi la recensione è un diritto di chi usa l\'app e deve essere il più sincera possibile. Scrivi solo ciò che pensi davvero.</div><div class="rwarn"><b>⚠️ Solo app che hanno superato il test chiuso</b>In questa sezione vanno inserite soltanto le app che hanno già superato il test chiuso di Google Play e sono pubblicate. Le app non ancora pubblicate verranno rimosse dalla vetrina.</div><div class="rnote"><b>Voti in IronBlind.</b> Il voto da 1 a 10 è interno a IronBlind e non è una recensione su Google Play: serve a far conoscere meglio le app. Chi vota allega lo screenshot dell\'installazione e il proprietario può offrire Lune dopo averla confermata. Le recensioni sullo store restano libere e senza ricompense.</div></section>'
   + '<div class="grid2"><label for="rq">Cerca un\'app<input id="rq" type="search" value="' + esc(S.rq || '') + '" placeholder="Nome, categoria o sviluppatore"></label></div><div id="rlist">' + reviewItems() + '</div>';
 /* Le mie app con la ricompensa attuale e l'accesso alla Gestione Budget. */
 function ownRw() {
@@ -805,7 +871,7 @@ function profileView(uid, edit) {
     return '<button class="btn ghost sm back" data-act="back">← Indietro</button>'
       + '<div class="card"><div class="row">' + av(uid) + '<div><h2>' + esc(nameOf(uid)) + '</h2><span class="chip">' + esc(u.country || 'Paese n.d.') + '</span></div></div>' + (u.bio ? '<p class="desc">' + esc(u.bio) + '</p>' : '') + '</div>'
       + list.map(a => '<div class="card"><span class="small muted mono">APP DA TESTARE</span><div class="aprow">' + appIc(a) + '<h3 class="appname">' + esc(a.name) + '</h3></div><div class="row"><span class="chip">' + esc(a.cat || 'Altro') + '</span><span class="chip">Cerca: ' + esc(a.want || 'tutti i paesi') + '</span></div>' + (a.desc ? '<p class="desc">' + esc(a.desc) + '</p>' : '') + '</div>').join('')
-      + (list.length ? list.map(a => statBlock(uid, a, list.length > 1)).join('') : statBlock(uid)) + fbBlock(uid);
+      + (list.length ? list.map(a => statBlock(uid, a, list.length > 1)).join('') : statBlock(uid)) + voteSummary(uid) + fbBlock(uid);
   }
   const copts = (u.country ? '' : '<option value="">Scegli il tuo paese</option>') + COUNTRIES.map(c => '<option value="' + c + '"' + (u.country === c ? ' selected' : '') + '>' + c + '</option>').join('');
   const bonus = creditsTotal(u); const shown = slotsShown(u);
@@ -833,7 +899,7 @@ function profileView(uid, edit) {
     + shown.map((k, i) => appFields(k, (u.extra && u.extra[k]) || {}, '🧩 Slot App Extra #' + (i + 1), bonus)).join('')
     + '</section></form>'
     + keptCard()
-    + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + fbBlock(uid);
+    + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + voteSummary(uid) + fbBlock(uid);
 }
 
 /* ---------- Chi siamo & guida ---------- */
@@ -960,13 +1026,13 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261222a',
+  id: '20261223a',
   items: [
+    '⭐ Voti in vetrina: vota le app da 1 a 10 allegando lo screenshot dell\'installazione. Il proprietario conferma senza vedere il voto, poi compare in vetrina e può offrirti Lune.',
     '🌐 Anche i siti in vetrina: se il tuo sito o la tua web app è online, spunta «Il sito è già online» nel passo 3 e compare in Recensioni con il pulsante «Apri il sito».',
     '👥 Inviti senza limite: i primi 3 amici valgono 100 🌙 ciascuno, poi ricevi 10 🌙 per ogni amico in più (conta quando ha avviato il suo primo test).',
     '🔒 Feedback pubblicati insieme: il feedback che lasci diventa visibile solo quando anche l\'altro lascia il suo (o dopo 7 giorni). Così nessuno è influenzato dall\'altro.',
     '🔁 Rinnova il test: se Google chiede altri 14 giorni, a scambio concluso premi «Rinnova per altri 14 giorni». Stesse app, senza rifare email e tester.',
-    '📷 Screenshot rifiutato: se l\'altro preme «Non risulta», i 14 giorni ripartono da zero quando invii il nuovo screenshot.',
     '✍️ Vetrina e 🚀 In evidenza: descrizione dedicata per la tua app pubblicata e Lune per salire in cima per 7 giorni (in Recensioni).'
   ]
 };
@@ -1032,6 +1098,8 @@ function digestItems() {
   });
   const fc = fbCount();
   if (fc) items.unshift({ id: 'fb', ico: '⭐', who: fc === 1 ? 'Hai 1 feedback' : 'Hai ' + fc + ' feedback', txt: 'da lasciare' });
+  const vc = vpending().length;
+  if (vc) items.unshift({ id: 'votes', ico: '⭐', who: vc === 1 ? 'Hai 1 voto' : 'Hai ' + vc + ' voti', txt: 'da confermare' });
   const pc = prepCount();
   if (pc) items.unshift({ id: 'prep', ico: '👉', who: pc === 1 ? 'Hai 1 scambio' : 'Hai ' + pc + ' scambi', txt: 'che aspetta te: email o conferma' });
   return { items, keys, shown };
@@ -1155,7 +1223,7 @@ function showMilestone(key) {
   const b = bg.querySelector('[data-act="msClose"]'); if (b) b.focus();
 }
 /* I campi per scegliere la foto vivono fuori dalla pagina che si ridisegna: se l'app si aggiorna mentre la galleria è aperta, la scelta non va persa. */
-['proofin', 'usein'].forEach(i => { if (document.getElementById(i)) return; const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = i; f.hidden = true; document.body.appendChild(f); });
+['proofin', 'usein', 'votein'].forEach(i => { if (document.getElementById(i)) return; const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = i; f.hidden = true; document.body.appendChild(f); });
 document.addEventListener('change', async e => {
   const t = e.target; if (!t || (t.id !== 'proofin' && t.id !== 'usein') || !t.files || !t.files[0]) return;
   if (!(S.route && S.route.t === 'swap')) { toast('Foto ricevuta, ma la scheda dello scambio non è aperta: riaprila e riprova.'); t.value = ''; return; }
@@ -1167,6 +1235,16 @@ document.addEventListener('change', async e => {
     const bt = document.querySelector(key === 'draftU' ? '[data-act="sendUse"]' : '[data-act="sendProof"],[data-act="startTest"]');
     if (bt) bt.scrollIntoView({ block: 'center', behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } catch (x) { t.value = ''; toast('Non riesco a leggere la foto (' + (x && x.message === 'big' ? 'troppo grande' : x && x.message === 'img' ? 'formato non supportato' : (x && x.message) || 'errore') + '). Prova con uno screenshot dalla Galleria.'); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t || t.id !== 'votein' || !t.files || !t.files[0]) return;
+  if (!S.vote) { t.value = ''; return; }
+  try {
+    const d = await compressImage(t.files[0]); t.value = ''; S.vote.img = d;
+    const pv = $('#v-pv'); if (pv) { pv.src = d; pv.hidden = false; }
+    const sb = $('#v-send'); if (sb) sb.disabled = false;
+    const dt = $('#v-dt'); if (dt) { dt.textContent = 'Screenshot pronto'; applyDom(dt); }
+  } catch (x) { t.value = ''; toast('Non riesco a leggere la foto. Prova con uno screenshot dalla Galleria.'); }
 });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'langsel') { try { localStorage.setItem(langKey, t.value); } catch (x) { /* nessuna memoria locale */ } startI18n(); render(true); } });
 
@@ -1365,6 +1443,16 @@ function rwCalc(aid, v) {
   const bad = empty || r > L.max;
   return { L, r, lock, left: Math.max(0, L.freeX - lock), bad, msg: empty ? 'Inserisci un numero da 0 in su.' : r > L.max ? (L.max >= REWARD_MAX ? 'La ricompensa massima è ' + REWARD_MAX + ' Lune per tester.' : 'Non hai abbastanza Lune: al massimo ' + L.max + ' per tester.') : '' };
 }
+function vrwBox(aid, ap) {
+  if (!isPubApp(me, ap)) return '<div class="bgt-box"><h3>⭐ <span>Ricompensa per i voti</span></h3><p class="small muted">Per offrire Lune a chi vota la tua app, l\'app deve essere in vetrina: nel Profilo spunta «già online» e aggiungi il link.</p></div>';
+  const cur = vrwOf(me, ap), bal = moonBalance(S.users.get(me) || {}), pend = vpending().filter(q => q.key === appKey(ap)).length;
+  return '<div class="bgt-box"><h3>⭐ <span>Ricompensa per i voti</span></h3>'
+    + '<p class="small">Offri Lune a chi vota la tua app in vetrina. Le paghi solo dopo che confermi l\'installazione, senza vedere il voto.</p>'
+    + '<label for="vrw-in">Lune per ogni voto confermato<input id="vrw-in" type="number" min="0" step="1" inputmode="numeric" value="' + cur + '"></label>'
+    + '<div class="bgt-calc"><div><span>Lune libere</span><b>' + bal + '</b></div><div><span>Voti in attesa</span><b>' + pend + '</b></div></div>'
+    + '<div class="row"><button type="button" class="btn primary" data-act="vrwSet" data-a="' + esc(aid) + '">Salva</button><button type="button" class="btn ghost" data-act="vrwOff" data-a="' + esc(aid) + '"' + (cur ? '' : ' disabled') + '>Togli ricompensa</button></div>'
+    + '<p class="small muted">Ogni voto in attesa blocca le Lune promesse finché rispondi.</p></div>';
+}
 function budgetView(aid) {
   const back = '<button class="btn ghost sm back" data-act="back">← Indietro</button>';
   const ap = appOf(me, aid); if (!ap) return back + '<div class="empty"><h3>App non trovata</h3></div>';
@@ -1381,6 +1469,7 @@ function budgetView(aid) {
     + '<div class="bgt-calc"><div><span>Tester che ti servono</span><b>' + c.L.need + '</b></div><div><span>Lune libere</span><b>' + c.L.freeX + '</b></div><div><span>Lune che verranno bloccate</span><b id="rw-lock">' + c.lock + '</b></div><div><span>Ti restano libere</span><b id="rw-left">' + c.left + '</b></div><div><span>Massimo per tester</span><b>' + c.L.max + '</b></div></div>'
     + '<div class="bgt-msg" id="rw-msg" role="status">' + esc(c.msg) + '</div>'
     + '<div class="row"><button type="button" class="btn primary" id="rw-go" data-act="rwSet" data-a="' + esc(aid) + '"' + (c.bad ? ' disabled' : '') + '><span>Inietta</span> 🌙</button><button type="button" class="btn ghost" data-act="rwOff" data-a="' + esc(aid) + '"' + (cur ? '' : ' disabled') + '><span>Togli ricompensa</span></button></div></div>'
+    + vrwBox(aid, ap)
     + '<p class="small"><span>Pagate finora ai tester:</span> <b>' + paid + ' 🌙</b></p>'
     + '<p class="small muted">I tester che ti servono sono 12, meno gli esterni che hai dichiarato e meno gli scambi già presi. Il massimo per tester è le tue Lune libere diviso questo numero.</p>'
     + '<p class="small muted">Il tester riceve le Lune quando completa i 14 giorni e lascia il feedback. La ricompensa promessa a chi ha già uno scambio con te non cambia se poi la modifichi.</p>'
@@ -1786,11 +1875,11 @@ function render(force) {
   else if (S.route && S.route.t === 'user') h += S.route.id === me ? profileView(me, true) : profileView(S.route.id, false);
   else if (S.route && S.route.t === 'swap') h += swapView(S.route.id);
   else if (S.tab === 'explore') h += exploreView();
-  else if (S.tab === 'swaps') h += swapsView();
-  else if (S.tab === 'reviews') h += reviewsView();
+  else if (S.tab === 'swaps') h += voteInbox() + swapsView();
+  else if (S.tab === 'reviews') h += voteInbox() + reviewsView();
   else if (S.tab === 'settings') h += settingsView();
   else h += profileView(me, true);
-  view.innerHTML = h;
+  view.innerHTML = h + voteSheet();
   syncSubs(); drawMsgs();
 }
 
@@ -1884,9 +1973,26 @@ document.addEventListener('click', async e => {
     if (act === 'login') { try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (x) { if (x.code !== 'auth/popup-closed-by-user' && x.code !== 'auth/cancelled-popup-request') toast(x.code === 'auth/unauthorized-domain' ? 'Dominio non autorizzato: aggiungilo in Firebase > Authentication > Impostazioni.' : 'Accesso non riuscito. Riprova.'); } return; }
     if (act === 'pickFile') { const f = document.getElementById(b.dataset.k); if (f) f.click(); return; }
     if (act === 'slotOpen') { openSlot(); return; }
+    if (act === 'voteOpen') {
+      if (!S.users.get(me)) { toast('Completa prima il tuo profilo per votare.'); return; }
+      const a = pubAppsOf(id).find(x => x.id === b.dataset.a); if (!a || id === me) return;
+      const key = appKey(a), pr = S.vpriv.get(vidOf(id, key, me));
+      S.vote = { uid: id, aid: a.id, key, step: pr ? 2 : 1, stars: pr ? pr.stars : 0, c: pr ? (pr.c || '') : '', img: '' };
+      S.sheet = { k: 'vote' }; render(true); const bg0 = view.querySelector('.asbg:not([hidden])'); if (bg0) bg0.scrollTop = 0; return;
+    }
+    if (act === 'voteStar') { S.noRender = true; if (!S.vote) return; S.vote.stars = +b.dataset.n; view.querySelectorAll('.vchip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (act === 'voteStep') {
+      S.noRender = true; const v = S.vote, bg = b.closest('.asbg'); if (!v || !bg) return;
+      const c = $('#v-c'); if (c) v.c = c.value.slice(0, 140);
+      const n = +b.dataset.s; if (n === 2 && !v.stars) { toast('Scegli un voto da 1 a 10.'); return; }
+      v.step = n; bg.querySelectorAll('[data-vs]').forEach(x => { x.hidden = +x.dataset.vs !== n; });
+      bg.querySelectorAll('.steps i').forEach((x, i) => x.classList.toggle('on', i + 1 <= n));
+      const sub = bg.querySelector('.sub'); if (sub) { sub.textContent = n === 1 ? 'Passo 1 di 2 · Il tuo voto' : 'Passo 2 di 2 · Prova di installazione'; applyDom(sub); }
+      bg.scrollTop = 0; return;
+    }
     if (act === 'fbToggle') { S.fbOpen = !S.fbOpen; const l = $('#fbls'); if (l) { l.hidden = !S.fbOpen; b.setAttribute('aria-expanded', S.fbOpen); } S.noRender = true; return; }
     if (act === 'sheetOpen') { S.sheet = { k: b.dataset.k, step: 1 }; S.confirmC = S.confirmK = null; render(true); const bg = view.querySelector('.asbg:not([hidden])'); if (bg) bg.scrollTop = 0; return; }
-    if (act === 'sheetClose') { S.sheet = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }
+    if (act === 'sheetClose') { S.sheet = null; S.vote = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }
     if (act === 'platSet') {
       S.noRender = true;
       const k = b.dataset.k, p = b.dataset.p, bg = b.closest('.asbg'); if (!bg || b.disabled) return;
@@ -1975,7 +2081,7 @@ document.addEventListener('click', async e => {
     if (act === 'prepGo') { closeAbout(); prepGo(); render(true); window.scrollTo(0, 0); return; }
     if (act === 'fbGo') { closeAbout(); fbGo(); render(true); window.scrollTo(0, 0); return; }
     if (act === 'goChat') { const m = $('#msg'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { m.focus({ preventScroll: true }); } catch (x) { /* nessun focus */ } } return; }
-    if (act === 'dgGo') { closeDigest(); if (id === 'fb') { fbGo(); render(true); window.scrollTo(0, 0); return; } if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
+    if (act === 'dgGo') { closeDigest(); if (id === 'fb') { fbGo(); render(true); window.scrollTo(0, 0); return; } if (id === 'prep') { prepGo(); render(true); window.scrollTo(0, 0); return; } if (id === 'votes') { S.tab = 'reviews'; S.route = null; render(true); window.scrollTo(0, 0); return; } if (id) { S.tab = 'swaps'; S.route = { t: 'swap', id }; } else { S.tab = 'swaps'; S.route = null; } render(true); window.scrollTo(0, 0); return; }
     if (act === 'swap') { S.route = { t: 'swap', id }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'back') { S.route = null; S.confirm = null; render(true); return; }
     if (act === 'askClose') { S.confirm = id; render(true); return; }
@@ -2020,6 +2126,36 @@ document.addEventListener('click', async e => {
       const path = (aid === 'main' ? 'app' : 'extra.' + aid) + '.reward';
       await updateDoc(doc(db, 'users', me), { [path]: c.r });
       S.rwv = undefined; toast(c.r ? 'Ricompensa impostata: ' + c.r + ' Lune per tester' : 'Ricompensa tolta'); render(true); return;
+    }
+    if (act === 'voteSend') {
+      const v = S.vote; if (!v) return;
+      if (!v.stars) { toast('Scegli un voto da 1 a 10.'); return; }
+      if (!v.img) { toast('Carica prima lo screenshot dell\'installazione.'); return; }
+      const a = pubAppsOf(v.uid).find(x => x.id === v.aid); if (!a || v.uid === me) return;
+      const c = (($('#v-c') || {}).value !== undefined ? $('#v-c').value : v.c || '').trim().slice(0, 140), vid = vidOf(v.uid, v.key, me);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'votePriv', vid), { owner: v.uid, key: v.key, voter: me, stars: v.stars, c });
+      batch.set(doc(db, 'voteProofs', vid), { owner: v.uid, key: v.key, voter: me, img: v.img, at: Date.now(), st: 'wait', rw: vrwOf(v.uid, a) });
+      await batch.commit();
+      S.vote = null; S.sheet = null; toast('Inviato: ora il proprietario conferma l\'installazione.'); return;
+    }
+    if (act === 'voteOk' || act === 'voteNo') {
+      const p = S.vpo.get(id); if (!p || p.owner !== me || !vpLive(p)) { toast('Questa richiesta non è più valida.'); return; }
+      if (act === 'voteOk') {
+        const r = vpRw(p); if (r && moonHeld(S.users.get(me) || {}) < r) { toast('Non hai abbastanza Lune per pagare questo voto: ne servono ' + r + '.'); return; }
+        await updateDoc(doc(db, 'voteProofs', id), { st: 'ok', img: '' });
+        toast(r ? 'Confermato: ' + r + ' Lune a ' + nameOf(p.voter) : 'Confermato: il voto va in vetrina');
+      } else { await updateDoc(doc(db, 'voteProofs', id), { st: 'no' }); toast('Segnalato: ' + nameOf(p.voter) + ' può inviare un altro screenshot'); }
+      return;
+    }
+    if (act === 'vrwSet' || act === 'vrwOff') {
+      const aid = b.dataset.a || 'main', ap = appOf(me, aid); if (!ap || !isPubApp(me, ap)) { toast('L\'app deve essere in vetrina.'); return; }
+      const inp = $('#vrw-in'), n = act === 'vrwOff' ? 0 : Math.floor(+(inp ? inp.value : 0));
+      if (!Number.isFinite(n) || n < 0) { toast('Inserisci un numero da 0 in su.'); return; }
+      const bal = moonBalance(S.users.get(me) || {}); if (n > bal) { toast('Non hai abbastanza Lune: al massimo ' + bal + ' per voto.'); return; }
+      const key = appKey(ap), ref = doc(db, 'vrw', me + '_' + key);
+      if (n) await setDoc(ref, { uid: me, key, n, at: Date.now() }); else await deleteDoc(ref);
+      toast(n ? 'Ricompensa impostata: ' + n + ' Lune per voto' : 'Ricompensa tolta'); return;
     }
     if (act === 'moonRedeem') {
       const u = S.users.get(me);
@@ -2226,6 +2362,7 @@ document.addEventListener('change', async e => {
   t.value = '';
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'v-c' && S.vote) S.vote.c = e.target.value.slice(0, 140);
   if (e.target.id === 'rw-in' && S.route && S.route.t === 'budget') {
     const aid = S.route.aid, c = rwCalc(aid, e.target.value); S.rwv = { aid, v: e.target.value };
     const g = id => document.getElementById(id);
@@ -2366,6 +2503,18 @@ document.addEventListener('submit', async e => {
 document.addEventListener('focusout', () => { setTimeout(() => { if (dirty && !(S.sheet && view.querySelector('.asbg:not([hidden])'))) { const a = document.activeElement; if (!(a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(); } }, 700); });
 
 /* ---------- Avvio ---------- */
+/* Dopo la conferma del proprietario, chi ha votato pubblica il voto (copia da privato a pubblico). */
+const votePub = new Set();
+function pubVotes() {
+  if (!me || !loaded.votes || !loaded.vpv || !loaded.vpriv) return;
+  S.vpv.forEach((p, id) => {
+    if (p.st !== 'ok' || S.votes.has(id) || votePub.has(id)) return;
+    const pr = S.vpriv.get(id); if (!pr) return;
+    votePub.add(id);
+    const d = { owner: p.owner, key: p.key, voter: me, stars: pr.stars, at: Date.now() }; if (pr.c) d.c = pr.c;
+    setDoc(doc(db, 'votes', id), d).catch(() => { votePub.delete(id); });
+  });
+}
 function startData() {
   const upd = (key, map) => sn => { S[map] = new Map(sn.docs.map(d => [d.id, read(d)])); loaded[key] = true; render(); };
   dataUnsubs.push(onSnapshot(collection(db, 'users'), upd('users', 'users'), toastErr));
@@ -2397,13 +2546,29 @@ function startData() {
   if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'slotRequests'), sn => { S.reqs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reqs = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'showcase'), sn => { S.showcase = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.showcase = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'boosts'), sn => { S.boosts = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.boosts = new Map(); }));
+  dataUnsubs.push(onSnapshot(collection(db, 'votes'), sn => { S.votes = new Map(sn.docs.map(d => [d.id, d.data()])); loaded.votes = true; render(); pubVotes(); }, () => { S.votes = new Map(); }));
+  dataUnsubs.push(onSnapshot(collection(db, 'vrw'), sn => { S.vrw = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.vrw = new Map(); }));
+  const vpWatch = (field, map, flag) => onSnapshot(query(collection(db, 'voteProofs'), where(field, '==', me)), sn => {
+    const old = S[map], first = !loaded[flag]; loaded[flag] = true;
+    const next = new Map(sn.docs.map(d => [d.id, read(d)]));
+    if (!first) next.forEach((p, id) => {
+      const o = old.get(id);
+      if (map === 'vpo' && !o && p.st === 'wait') notify(nameOf(p.voter) + ' ti ha inviato la prova di installazione di un voto: conferma', 'votes');
+      if (map === 'vpv' && o && o.st === 'wait' && p.st === 'ok') notify(nameOf(p.owner) + ' ha confermato l\'installazione: il tuo voto va in vetrina' + (vpRw(p) ? ' e ricevi +' + vpRw(p) + ' 🌙' : ''), 'votes');
+      if (map === 'vpv' && o && o.st === 'wait' && p.st === 'no') notify(nameOf(p.owner) + ' non trova la tua installazione: invia un nuovo screenshot', 'votes');
+    });
+    S[map] = next; S.vp = new Map([...S.vpv, ...S.vpo]); render(); pubVotes();
+  }, () => { S[map] = new Map(); });
+  dataUnsubs.push(vpWatch('voter', 'vpv', 'vpv'));
+  dataUnsubs.push(vpWatch('owner', 'vpo', 'vpo'));
+  dataUnsubs.push(onSnapshot(query(collection(db, 'votePriv'), where('voter', '==', me)), sn => { S.vpriv = new Map(sn.docs.map(d => [d.id, d.data()])); loaded.vpriv = true; pubVotes(); render(); }, () => { S.vpriv = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'hidden'), sn => { S.hidden = new Set(sn.docs.map(d => d.id)); render(); }, () => { S.hidden = new Set(); }));
   if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'reports'), sn => { S.reports = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reports = new Map(); }));
   dataUnsubs.push(onSnapshot(doc(db, 'refs', me), sn => { S.myRef = sn.exists() ? sn.data() : null; }, () => { S.myRef = null; }));
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');
