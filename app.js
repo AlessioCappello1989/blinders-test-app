@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261222a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261222c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1169,6 +1169,34 @@ document.addEventListener('change', async e => {
   } catch (x) { t.value = ''; toast('Non riesco a leggere la foto (' + (x && x.message === 'big' ? 'troppo grande' : x && x.message === 'img' ? 'formato non supportato' : (x && x.message) || 'errore') + '). Prova con uno screenshot dalla Galleria.'); }
 });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'langsel') { try { localStorage.setItem(langKey, t.value); } catch (x) { /* nessuna memoria locale */ } startI18n(); render(true); } });
+
+/* ---------- Aggiornamento automatico: confronta la versione in uso con quella pubblicata e propone di ricaricare ---------- */
+const APP_V = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+let updLast = 0, updShown = false;
+async function checkUpdate() {
+  try {
+    if (!APP_V || updShown || document.visibilityState !== 'visible' || Date.now() - updLast < 120000) return;
+    updLast = Date.now();
+    const r = await fetch('./?cb=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const m = (await r.text()).match(/app\.js\?v=([0-9a-z]+)/i); if (!m || m[1] === APP_V) return;
+    updShown = true;
+    /* Schermata libera (nessun modulo aperto, nessun campo in uso o con testo scritto): si ricarica da sola, una sola volta per versione. */
+    let done = ''; try { done = sessionStorage.getItem('ib-upd') || ''; } catch (e) { /* nessuna memoria */ }
+    const ae = document.activeElement, typing = !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+    const filled = Array.from(document.querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=button]):not([type=submit])')).some(f => (f.value || '').trim() !== '' && f.id !== 'langsel');
+    if (done !== m[1] && !S.sheet && !typing && !filled) {
+      try { sessionStorage.setItem('ib-upd', m[1]); } catch (e) { /* nessuna memoria */ }
+      location.reload(); return;
+    }
+    const el = document.createElement('div'); el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    el.innerHTML = '<span>🔄 Nuova versione disponibile</span><button type="button" style="background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600">Aggiorna</button>';
+    el.querySelector('button').addEventListener('click', () => { location.reload(); });
+    document.body.appendChild(el); applyDom(el);
+  } catch (e) { /* offline: riprova più tardi */ }
+}
+document.addEventListener('visibilitychange', checkUpdate);
+setTimeout(checkUpdate, 4000);
 
 /* ---------- Notifiche di sistema (solo con l'app aperta o in secondo piano) ---------- */
 const notifKey = () => 'ironblind-notif-' + me;

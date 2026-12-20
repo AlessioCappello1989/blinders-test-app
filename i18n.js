@@ -366,6 +366,7 @@ const E = {
   "Spunta solo se l'app è online su App Store. Se la spunti con un'app non ancora pubblicata, verrà tolta dalla vetrina.": 'Tick only if the app is live on the App Store. If you tick it for an app that is not published yet, it will be removed from the showcase.',
   "Per la vetrina serve il link dell'App Store (https://apps.apple.com/...)": 'The showcase needs the App Store link (https://apps.apple.com/...)',
   "Questo non è un link dell'App Store. Usa quello della tua app, ad esempio https://apps.apple.com/it/app/nome/id123456789": 'This is not an App Store link. Use your own app link, for example https://apps.apple.com/it/app/name/id123456789',
+  '🔄 Nuova versione disponibile': '🔄 New version available', 'Aggiorna': 'Update',
   /* siti web in vetrina */
   'Il sito è già online': 'The site is already online', 'Link del sito': 'Site link', 'Non è un link valido': 'Not a valid link',
   '✅ Sito online': '✅ Site online', '▶ Vedi il sito': '▶ View the site', '▶ Apri il sito': '▶ Open the site',
