@@ -582,9 +582,11 @@ function reviewItems() {
   S.users.forEach((u, id) => { if (!u || !u.nick) return; pubAppsOf(id).forEach(a => {
     if (!isPubApp(id, a)) return;
     if (q && (a.name + ' ' + u.nick + ' ' + (a.cat || '')).toLowerCase().indexOf(q) < 0) return;
-    arr.push({ id, u, a, own: id === me, bo: boostOf(id, a.id) });
+    /* Ordine: prima chi ha il boost, poi chi offre di più per il voto, poi chi ha meno voti, poi le più recenti. Una ricompensa senza voti ancora confermati conta al massimo 10 🌙, per non premiare promesse vuote. */
+    const vn = votesOf(id, a).length, rw = vrwOf(id, a);
+    arr.push({ id, u, a, own: id === me, bo: boostOf(id, a.id), vr: vn ? rw : Math.min(rw, 10), vn });
   }); });
-  arr.sort((x, y) => (y.bo ? y.bo.m : 0) - (x.bo ? x.bo.m : 0) || (x.bo && y.bo ? (x.bo.at || 0) - (y.bo.at || 0) : 0) || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
+  arr.sort((x, y) => (y.bo ? y.bo.m : 0) - (x.bo ? x.bo.m : 0) || (x.bo && y.bo ? (x.bo.at || 0) - (y.bo.at || 0) : 0) || y.vr - x.vr || x.vn - y.vn || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
   if (!arr.length) return '<div class="empty"><h3>' + (q ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link di Google Play, la sua app compare qui.') + '</p></div>';
   return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<div class="bh"><span class="bst">🚀 In evidenza</span><span class="mn">🌙 ' + x.bo.m + '</span></div>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
     + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + storeOnline(x.a) + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
