@@ -456,7 +456,7 @@ function voteBox(uid, a, own, full) {
       else if (p && p.st === 'wait') h += '<div class="row"><span class="pill warn"><span>Conferma scaduta</span></span></div>';
       h += '<div class="row"><button type="button" class="btn primary" data-act="voteOpen" data-id="' + esc(uid) + '" data-a="' + esc(a.id) + '">' + (p ? '📷 <span>Invia un altro screenshot</span>' : '⭐ <span>Vota l\'app</span>') + '</button>' + (rw ? '<span class="rwb in">Guadagna +' + rw + ' 🌙</span>' : '') + '</div>';
     }
-  } else if (!a.kept) h += '<div class="row"><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '">🌙 <span>Ricompensa per i voti</span></button>' + (rw ? '<span class="small muted"><b>' + rw + ' 🌙</b> <span>per ogni voto</span></span>' : '') + '</div>';
+  } else h += '<div class="row"><button type="button" class="btn ghost sm" data-act="' + (a.kept ? 'vbudget' : 'budget') + '" data-a="' + esc(a.id) + '">🌙 <span>Ricompensa per i voti</span></button>' + (rw ? '<span class="small muted"><b>' + rw + ' 🌙</b> <span>per ogni voto</span></span>' : '') + '</div>';
   return h + '</div>';
 }
 /* Il proprietario vede solo lo screenshot: il voto resta nascosto finché non conferma. */
@@ -1455,6 +1455,12 @@ function vrwBox(aid, ap) {
     + '<div class="row"><button type="button" class="btn primary" data-act="vrwSet" data-a="' + esc(aid) + '">Salva</button><button type="button" class="btn ghost" data-act="vrwOff" data-a="' + esc(aid) + '"' + (cur ? '' : ' disabled') + '>Togli ricompensa</button></div>'
     + '<p class="small muted">Ogni voto in attesa blocca le Lune promesse finché rispondi.</p></div>';
 }
+/* Ricompensa per i voti di un'app già salvata in vetrina (senza slot): serve solo il blocco dei voti. */
+function vbudgetView(aid) {
+  const back = '<button class="btn ghost sm back" data-act="back">← Indietro</button>';
+  const ap = pubAppsOf(me).find(x => x.id === aid); if (!ap) return back + '<div class="empty"><h3>App non trovata</h3></div>';
+  return back + '<div class="bgt"><div class="bgt-top"><img src="avatar-bot.png" alt="" width="56" height="56"><div><h2>' + esc(ap.name) + '</h2><span class="small"><span>Ricompensa per i voti</span></span></div></div>' + vrwBox(aid, ap) + '</div>';
+}
 function budgetView(aid) {
   const back = '<button class="btn ghost sm back" data-act="back">← Indietro</button>';
   const ap = appOf(me, aid); if (!ap) return back + '<div class="empty"><h3>App non trovata</h3></div>';
@@ -1873,7 +1879,8 @@ function render(force) {
   $('#navin').innerHTML = [['explore', 'Esplora'], ['swaps', 'Scambi'], ['reviews', 'Recensioni'], ['profile', 'Profilo'], ['settings', 'Impostazioni']].map(t => '<button class="navb' + (S.tab === t[0] && !S.route ? ' on' : '') + '" data-act="tab" data-tab="' + t[0] + '"><span class="ni" aria-hidden="true">' + NAV_ICO[t[0]] + (t[0] === 'swaps' && rec ? '<span class="dot">' + rec + '</span>' : '') + '</span><span class="nl">' + t[1] + '</span></button>').join('');
   $('#nav').hidden = false; $('#out').hidden = true;
   let h = '';
-  if (S.route && S.route.t === 'budget') h += budgetView(S.route.aid);
+  if (S.route && S.route.t === 'vbudget') h += vbudgetView(S.route.aid);
+  else if (S.route && S.route.t === 'budget') h += budgetView(S.route.aid);
   else if (S.route && S.route.t === 'user') h += S.route.id === me ? profileView(me, true) : profileView(S.route.id, false);
   else if (S.route && S.route.t === 'swap') h += swapView(S.route.id);
   else if (S.tab === 'explore') h += exploreView();
@@ -2120,6 +2127,7 @@ document.addEventListener('click', async e => {
       if (wr) await wr;
       return;
     }
+    if (act === 'vbudget') { S.route = { t: 'vbudget', aid: b.dataset.a }; render(true); window.scrollTo(0, 0); return; }
     if (act === 'budget') { S.route = { t: 'budget', aid: b.dataset.a || 'main' }; S.rwv = undefined; render(true); window.scrollTo(0, 0); return; }
     if (act === 'rwSet' || act === 'rwOff') {
       const aid = b.dataset.a || 'main', ap = appOf(me, aid); if (!ap) return;
@@ -2151,7 +2159,7 @@ document.addEventListener('click', async e => {
       return;
     }
     if (act === 'vrwSet' || act === 'vrwOff') {
-      const aid = b.dataset.a || 'main', ap = appOf(me, aid); if (!ap || !isPubApp(me, ap)) { toast('L\'app deve essere in vetrina.'); return; }
+      const aid = b.dataset.a || 'main', ap = pubAppsOf(me).find(x => x.id === aid); if (!ap || !isPubApp(me, ap)) { toast('L\'app deve essere in vetrina.'); return; }
       const inp = $('#vrw-in'), n = act === 'vrwOff' ? 0 : Math.floor(+(inp ? inp.value : 0));
       if (!Number.isFinite(n) || n < 0) { toast('Inserisci un numero da 0 in su.'); return; }
       const bal = moonBalance(S.users.get(me) || {}); if (n > bal) { toast('Non hai abbastanza Lune: al massimo ' + bal + ' per voto.'); return; }
