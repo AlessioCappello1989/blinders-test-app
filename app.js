@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261223a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -221,17 +221,33 @@ const welcomeKey = () => 'ironblind-welcome-' + me;
 /* Nessun tetto alle Lune. moonHeld = Lune che possiedi; moonBalance = quelle libere, cioè senza le Lune promesse come ricompensa. */
 const moonsBoostOf = u => Math.max(0, Math.floor(+(u && u.moonsBoost) || 0));
 const moonHeld = u => Math.max(0, moonTotal(u) - ((u && u.moonsSpent) || 0) - moonsOutOf(u) - moonsBoostOf(u));
-/* In evidenza: Lune impegnate per 7 giorni su un'app in vetrina (raccolta boosts, id uid_idApp). Le Lune non tornano indietro. */
-const BOOST_DAYS = 7, BOOST_MIN = 10;
-const boostOf = (uid, aid) => { const b = (S.boosts || new Map()).get(uid + '_' + aid); return b && b.until > Date.now() ? b : null; };
-/* Classifica delle app in evidenza: più Lune impegnate prima, a parità chi ha attivato prima. others = quelle attive tranne la mia. */
-const boostOthers = key => { const l = []; (S.boosts || new Map()).forEach((b, k) => { if (k !== key && b && b.until > Date.now()) l.push(b); }); return l; };
-const boostPos = (others, tot, at) => 1 + others.filter(o => o.m > tot || (o.m === tot && (o.at || 0) <= at)).length;
-function boostInfo(aid, v) {
-  const key = me + '_' + aid, cur = boostOf(me, aid), oth = boostOthers(key), top = oth.reduce((x, o) => Math.max(x, o.m), 0), tot = (cur ? cur.m : 0) + v;
-  return { cur, top, tot, none: !oth.length, need: top + 1, miss: Math.max(BOOST_MIN, top + 1 - (cur ? cur.m : 0)), pos: boostPos(oth, tot, cur ? (cur.at || 0) : Infinity), first: !!cur && cur.m > top };
+/* In evidenza: 10 slot da 7 giorni (raccolta boosts, id uid_idApp). at = inizio dello slot (se nel futuro lo slot è prenotato), until = scadenza tecnica (max 7 giorni da quando scrivi), m = Lune impegnate.
+   La fine reale è max(until, at + 7 giorni). Chi arriva a slot pieni prenota il primo slot che si libera: nessuno viene scalzato prima della fine della sua settimana. Le Lune non tornano indietro. */
+const BOOST_DAYS = 7, BOOST_MIN = 10, BOOST_SLOTS = 10, BOOST_MS = BOOST_DAYS * 864e5;
+const bEnd = b => Math.max(+b.until || 0, (+b.at || 0) + BOOST_MS);
+const bRun = b => (+b.at || 0) <= Date.now() && bEnd(b) > Date.now();
+/* Il boost dell'app se è attivo o prenotato (non ancora finito). */
+const boostOf = (uid, aid) => { const b = (S.boosts || new Map()).get(uid + '_' + aid); return b && bEnd(b) > Date.now() ? b : null; };
+/* Le app in evidenza adesso: più Lune prima, a parità chi è partito prima. Al massimo 10. */
+const boostTop = () => { const l = []; (S.boosts || new Map()).forEach(b => { if (b && bRun(b)) l.push(b); }); return l.sort((x, y) => y.m - x.m || (x.at || 0) - (y.at || 0)).slice(0, BOOST_SLOTS); };
+const boostPos = b => boostTop().findIndex(x => x.uid === b.uid && x.id === b.id) + 1;
+/* Primo istante in cui c'è uno slot libero per 7 giorni interi (ora, oppure quando finisce un'altra settimana). */
+function boostStart(key) {
+  const now = Date.now(), w = [];
+  (S.boosts || new Map()).forEach((b, k) => { if (k !== key && b && bEnd(b) > now) w.push([+b.at || 0, bEnd(b)]); });
+  const cand = [now].concat(w.map(x => x[1]).filter(e => e > now)).sort((x, y) => x - y);
+  for (const t of cand) {
+    const pts = [t].concat(w.map(x => x[0]).filter(st => st > t && st < t + BOOST_MS));
+    if (pts.every(pt => w.filter(x => x[0] <= pt && x[1] > pt).length < BOOST_SLOTS)) return t;
+  }
+  return null;
 }
-const boostLeft = b => { const m = Math.max(0, b.until - Date.now()), d = Math.floor(m / 864e5), h = Math.floor(m % 864e5 / 36e5); return d > 0 ? d + (d === 1 ? ' giorno e ' : ' giorni e ') + h + (h === 1 ? ' ora' : ' ore') : h + (h === 1 ? ' ora' : ' ore'); };
+function boostInfo(aid) {
+  const cur = boostOf(me, aid), run = !!cur && bRun(cur);
+  return { cur, run, wait: !!cur && !run, pos: run ? boostPos(cur) : 0 };
+}
+const fmtLeft = ms => { const m = Math.max(0, ms), d = Math.floor(m / 864e5), h = Math.floor(m % 864e5 / 36e5); return d > 0 ? d + (d === 1 ? ' giorno e ' : ' giorni e ') + h + (h === 1 ? ' ora' : ' ore') : h + (h === 1 ? ' ora' : ' ore'); };
+const boostLeft = b => fmtLeft(bEnd(b) - Date.now());
 const moonBalance = u => Math.max(0, moonHeld(u) - rwReserve());
 const moonSlots = u => Math.floor(((u && u.moonsSpent) || 0) / MOON_COST);
 const markers = u => ((u && u.spent) || []).filter(x => x === '#').length;
@@ -582,23 +598,32 @@ function reviewItems() {
   S.users.forEach((u, id) => { if (!u || !u.nick) return; pubAppsOf(id).forEach(a => {
     if (!isPubApp(id, a)) return;
     if (q && (a.name + ' ' + u.nick + ' ' + (a.cat || '')).toLowerCase().indexOf(q) < 0) return;
-    /* Ordine: prima chi ha il boost, poi chi offre di più per il voto, poi chi ha meno voti, poi le più recenti. Una ricompensa senza voti ancora confermati conta al massimo 10 🌙, per non premiare promesse vuote. */
-    const vn = votesOf(id, a).length, rw = vrwOf(id, a);
-    arr.push({ id, u, a, own: id === me, bo: boostOf(id, a.id), vr: vn ? rw : Math.min(rw, 10), vn });
+    /* Ordine: chi offre di più per il voto, poi chi ha meno voti, poi le più recenti. Una ricompensa senza voti ancora confermati conta al massimo 10 🌙, per non premiare promesse vuote. Il boost non conta qui: ha la sua fascia «In evidenza». */
+    const vn = votesOf(id, a).length, rw = vrwOf(id, a), bx = boostOf(id, a.id);
+    arr.push({ id, u, a, own: id === me, bo: bx && bRun(bx) ? bx : null, bw: bx && !bRun(bx) ? bx : null, vr: vn ? rw : Math.min(rw, 10), vn });
   }); });
-  arr.sort((x, y) => (y.bo ? y.bo.m : 0) - (x.bo ? x.bo.m : 0) || (x.bo && y.bo ? (x.bo.at || 0) - (y.bo.at || 0) : 0) || y.vr - x.vr || x.vn - y.vn || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
+  arr.sort((x, y) => y.vr - x.vr || x.vn - y.vn || (y.u.updatedAt || y.u.createdAt || 0) - (x.u.updatedAt || x.u.createdAt || 0));
   if (!arr.length) return '<div class="empty"><h3>' + (q ? 'Nessuna app trovata' : 'Ancora nessuna app in produzione') + '</h3><p class="muted">' + (q ? 'Prova con un altro nome, categoria o sviluppatore.' : 'Quando uno sviluppatore spunta «già pubblicata» e aggiunge il link di Google Play, la sua app compare qui.') + '</p></div>';
-  return arr.map(x => '<article class="card app' + (x.bo ? ' boosted' : '') + '">' + (x.bo ? '<div class="bh"><span class="bst">🚀 In evidenza</span><span class="mn">🌙 ' + x.bo.m + '</span></div>' : '') + '<div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
+  return arr.map(x => '<article class="card app" id="rc-' + esc(x.id + '_' + x.a.id) + '"><div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3><span class="small muted"><span>di</span> ' + esc(x.u.nick) + (x.u.country ? ' · ' + esc(x.u.country) : '') + '</span></div></div>'
     + '<div class="row"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span><span class="pill ok">' + storeOnline(x.a) + '</span>' + (x.own ? '<span class="pill">La tua app</span>' : '') + '</div>'
     + (x.bo && x.bo.d ? '<p class="bpromo">' + esc(x.bo.d) + '</p>' : '')
     + (x.a.pdesc ? '<p class="desc">' + esc(x.a.pdesc) + '</p>' : '')
     + (x.own && !x.a.pdesc ? '<div class="tip"><span><b>✍️ Aggiungi una descrizione per la vetrina.</b> Senza testo la tua app si presenta solo con il nome e l\'icona.</span><button type="button" class="btn primary" data-act="pdescEdit" data-a="' + esc(x.a.id) + '">Aggiungi descrizione</button></div>' : '')
-    + (x.own ? '<div class="boxinfo' + (x.bo ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + boostInfo(x.a.id, 0).pos + 'ª posizione</span>' : '') + '<button type="button" class="btn ' + (x.bo ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
+    + (x.own ? '<div class="boxinfo' + (x.bo || x.bw ? ' on' : '') + '">' + (x.bo ? '<span class="small">🚀 In evidenza ancora ' + boostLeft(x.bo) + ' · ' + x.bo.m + ' 🌙 impegnate · ' + Math.max(1, boostPos(x.bo)) + 'ª posizione</span>' : x.bw ? '<span class="small">⏳ Slot prenotato: parte tra ' + fmtLeft((+x.bw.at || 0) - Date.now()) + ' · ' + x.bw.m + ' 🌙 impegnate</span>' : '') + '<button type="button" class="btn ' + (x.bo || x.bw ? 'sm' : 'gold') + '" data-act="boostOpen" data-a="' + esc(x.a.id) + '">' + (x.bo || x.bw ? '➕ Aggiungi altre Lune' : '🚀 Metti in evidenza') + '</button></div>' : '')
     + voteBox(x.id, x.a, x.own, true) + '<div class="row"><a class="btn' + (x.own ? '' : ' primary') + '" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, x.own) + '</a>'
     + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a) + '</article>').join('');
 }
+/* Fascia «In evidenza»: le app con uno slot attivo (max 10), come «Chi aiuta di più». Toccando un'app si va alla sua scheda. */
+function boostStrip() {
+  const top = boostTop().filter(b => pubAppsOf(b.uid).some(a => a.id === b.id));
+  const free = Math.max(0, BOOST_SLOTS - top.length);
+  return '<section class="tophd card"><div class="row between"><h3>🚀 In evidenza</h3><span class="topmo"><span>Slot</span> ' + top.length + '/' + BOOST_SLOTS + '</span></div><div class="topstrip">'
+    + top.map((b, i) => { const a = pubAppsOf(b.uid).find(x => x.id === b.id); return '<button type="button" class="topdv' + (b.uid === me ? ' mine' : '') + '" data-act="bstPick" data-k="' + esc(b.uid + '_' + b.id) + '"><span class="topic">' + appIc(a, '') + '<span class="topmed" aria-hidden="true">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : '<span class="topnum">' + (i + 1) + '</span>') + '</span></span><span class="topn">' + esc(a.name) + '</span><span class="small muted">' + b.m + ' 🌙</span></button>'; }).join('')
+    + Array.from({ length: free }, () => '<span class="topdv free" aria-hidden="true"><span class="topic"><span class="topfree">＋</span></span><span class="topn"><span>Libero</span></span><span class="small muted"><span>da</span> ' + BOOST_MIN + ' 🌙</span></span>').join('')
+    + '</div></section>';
+}
 const reviewsView = () => '<section class="card"><h2>Recensioni</h2><div class="rnote"><b>Dai una mano a chi sviluppa.</b> Recensire un\'app della community aiuta e supporta chi l\'ha creata. Non offriamo ricompense: per noi la recensione è un diritto di chi usa l\'app e deve essere il più sincera possibile. Scrivi solo ciò che pensi davvero.</div><div class="rwarn"><b>⚠️ Solo app che hanno superato il test chiuso</b>In questa sezione vanno inserite soltanto le app che hanno già superato il test chiuso di Google Play e sono pubblicate. Le app non ancora pubblicate verranno rimosse dalla vetrina.</div><div class="rnote"><b>Voti in IronBlind.</b> Il voto da 1 a 10 è interno a IronBlind e non è una recensione su Google Play: serve a far conoscere meglio le app. Chi vota allega lo screenshot dell\'installazione e il proprietario può offrire Lune dopo averla confermata. Le recensioni sullo store restano libere e senza ricompense.</div></section>'
-  + '<div class="grid2"><label for="rq">Cerca un\'app<input id="rq" type="search" value="' + esc(S.rq || '') + '" placeholder="Nome, categoria o sviluppatore"></label></div><div id="rlist">' + reviewItems() + '</div>';
+  + '<div class="grid2"><label for="rq">Cerca un\'app<input id="rq" type="search" value="' + esc(S.rq || '') + '" placeholder="Nome, categoria o sviluppatore"></label></div>' + boostStrip() + '<div id="rlist">' + reviewItems() + '</div>';
 /* Le mie app con la ricompensa attuale e l'accesso alla Gestione Budget. */
 function ownRw() {
   const l = appsOf(me); if (!l.length) return '';
@@ -1547,18 +1572,19 @@ function closeBoost() { const m = $('#boostm'); if (m) m.remove(); document.remo
 function boostKey(e) { if (e.key === 'Escape') closeBoost(); }
 function openBoost(aid) {
   closeBoost();
-  const u = S.users.get(me) || {}, bal = moonBalance(u), cur = boostOf(me, aid), old = cur && cur.d ? cur.d : '', inf0 = boostInfo(aid, 0);
+  const u = S.users.get(me) || {}, bal = moonBalance(u), cur = boostOf(me, aid), old = cur && cur.d ? cur.d : '';
   const rk = () => {
-    const v = Math.max(0, Math.floor(+($('#bo-m') || {}).value || 0)), f = boostInfo(aid, v), r = $('#bo-r'), k = $('#bo-rk'), a = $('#bo-af'); if (r) r.textContent = bal - v;
-    if (k) k.innerHTML = '<span>' + (f.cur ? 'Sei in ' + boostInfo(aid, 0).pos + 'ª posizione con ' + f.cur.m + ' 🌙' : 'La tua app non è ancora in evidenza.') + '</span>'
-      + '<span>' + (f.none ? 'Al momento nessun\'altra app è in evidenza: con questo impegno sarai al 1º posto.' : f.first ? 'Sei già al 1º posto.' : f.cur ? 'Per salire al 1º posto servono almeno ' + f.need + ' 🌙 in totale: te ne mancano ' + (f.need - f.cur.m) + '.' : 'Per entrare al 1º posto servono almeno ' + f.need + ' 🌙.') + '</span>';
-    if (a) a.textContent = 'Minimo ' + BOOST_MIN + '. Con questo impegno arrivi a ' + f.tot + ' 🌙 totali: ' + f.pos + 'ª posizione.';
+    const v = Math.max(0, Math.floor(+($('#bo-m') || {}).value || 0)), f = boostInfo(aid), r = $('#bo-r'), k = $('#bo-rk'), a = $('#bo-af'); if (r) r.textContent = bal - v;
+    const st = cur ? 0 : boostStart(me + '_' + aid), now = Date.now();
+    if (k) k.innerHTML = '<span>' + (f.run ? 'La tua app è in evidenza: ' + Math.max(1, f.pos) + 'ª posizione con ' + cur.m + ' 🌙.' : f.wait ? 'Il tuo slot è prenotato e parte tra ' + fmtLeft(cur.at - now) + '.' : 'La tua app non è ancora in evidenza.') + '</span>'
+      + '<span>' + (cur ? 'Aggiungendo Lune sali in classifica. La durata dello slot non cambia.' : st === null || st > now + BOOST_MS ? 'Gli slot sono tutti prenotati: riprova tra qualche giorno.' : st > now + 6e4 ? 'I ' + BOOST_SLOTS + ' slot sono pieni: ne prenoti uno che parte tra ' + fmtLeft(st - now) + ' e dura ' + BOOST_DAYS + ' giorni.' : 'C\'è uno slot libero: parti subito e resti in evidenza per ' + BOOST_DAYS + ' giorni.') + '</span>';
+    if (a) a.textContent = 'Minimo ' + BOOST_MIN + '. Con questo impegno arrivi a ' + ((cur ? cur.m : 0) + v) + ' 🌙 totali.';
   };
   const bg = document.createElement('div'); bg.id = 'boostm'; bg.className = 'modal-bg'; bg.dataset.a = aid;
   bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="boost-t"><div class="row between"><h2 id="boost-t">🚀 Metti in evidenza</h2><button type="button" class="btn ghost sm" data-act="boostClose" aria-label="Chiudi">✕</button></div>'
-    + '<div class="rnote"><b>Più visibilità per la tua app.</b> Impegna delle Lune: per ' + BOOST_DAYS + ' giorni la tua app sta in cima a Recensioni con il badge «In evidenza». Le Lune impegnate non vengono restituite. Dopo ' + BOOST_DAYS + ' giorni l\'app torna alla sua posizione normale.</div>'
+    + '<div class="rnote"><b>Più visibilità per la tua app.</b> Impegna delle Lune: la tua app entra nella fascia «In evidenza» di Recensioni per ' + BOOST_DAYS + ' giorni. Ci sono ' + BOOST_SLOTS + ' slot: se sono pieni prenoti il primo che si libera e nessuno viene superato prima della fine della sua settimana. Le Lune impegnate non vengono restituite.</div>'
     + '<div class="rank" id="bo-rk"></div>'
-    + '<label for="bo-m">Lune da impegnare<input id="bo-m" type="number" inputmode="numeric" min="' + BOOST_MIN + '" step="1" value="' + Math.max(BOOST_MIN, Math.min(inf0.first ? BOOST_MIN : inf0.miss, bal)) + '"></label>'
+    + '<label for="bo-m">Lune da impegnare<input id="bo-m" type="number" inputmode="numeric" min="' + BOOST_MIN + '" step="1" value="' + BOOST_MIN + '"></label>'
     + '<p class="small muted" id="bo-af"></p>'
     + '<label for="bo-d">Breve descrizione<textarea id="bo-d" rows="2" maxlength="100" placeholder="Es. Appunti con disegni a mano libera, senza pubblicità.">' + esc(old) + '</textarea></label>'
     + '<div class="row between"><span class="small">Lune disponibili</span><b>' + bal + '</b></div>'
@@ -1579,11 +1605,20 @@ async function boostGo() {
   if (v < BOOST_MIN) { er('Impegna almeno ' + BOOST_MIN + ' Lune.'); return; }
   if (v > moonBalance(u)) { er('Non hai abbastanza Lune.'); return; }
   if (!d) { er('Scrivi una breve descrizione.'); return; }
-  const cur = boostOf(me, aid), bt = writeBatch(db);
-  bt.set(doc(db, 'boosts', me + '_' + aid), { uid: me, id: aid, m: (cur ? cur.m : 0) + v, until: Date.now() + BOOST_DAYS * 864e5, d, at: cur ? (cur.at || Date.now()) : Date.now() });
+  const cur = boostOf(me, aid), bt = writeBatch(db), now = Date.now(); let at, end;
+  if (cur) {
+    /* Aggiungere Lune non cambia né l'inizio né la fine dello slot. Se la scadenza tecnica è passata le regole ripartirebbero da zero: si aspetta il prossimo slot. */
+    if (cur.until <= now + 6e4) { er('Questo slot sta per finire: potrai aggiungere Lune con il prossimo.'); return; }
+    at = +cur.at || now; end = bEnd(cur);
+  } else {
+    at = boostStart(me + '_' + aid);
+    if (at === null || at > now + BOOST_MS) { er('Gli slot sono tutti prenotati: riprova tra qualche giorno.'); return; }
+    end = at + BOOST_MS;
+  }
+  bt.set(doc(db, 'boosts', me + '_' + aid), { uid: me, id: aid, m: (cur ? cur.m : 0) + v, until: Math.min(end, now + BOOST_MS), d, at });
   bt.update(doc(db, 'users', me), { moonsBoost: moonsBoostOf(u) + v, moons: moonBase(u) });
   try { await bt.commit(); } catch (e) { er('Non riuscito: riprova tra poco.'); throw e; }
-  closeBoost(); toast('App in evidenza per ' + BOOST_DAYS + ' giorni!');
+  closeBoost(); toast(cur ? 'Lune aggiunte!' : at > now + 6e4 ? 'Slot prenotato!' : 'App in evidenza per ' + BOOST_DAYS + ' giorni!');
 }
 /* Aggiunge uno slot pagato all'utente e toglie la sua richiesta, se c'è. */
 async function grantSlot(uid) {
@@ -2045,6 +2080,7 @@ document.addEventListener('click', async e => {
     if (act === 'pdescEdit') { openPdesc(b.dataset.a); return; }
     if (act === 'pdescClose') { closePdesc(); return; }
     if (act === 'pdescSave') { await pdescSave(); return; }
+    if (act === 'bstPick') { let e = document.getElementById('rc-' + b.dataset.k); if (!e && S.rq) { S.rq = ''; render(); e = document.getElementById('rc-' + b.dataset.k); } if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (act === 'boostOpen') { openBoost(b.dataset.a); return; }
     if (act === 'boostClose') { closeBoost(); return; }
     if (act === 'boostGo') { await boostGo(); return; }
