@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261225a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261225b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -510,8 +510,8 @@ function voteSheet() {
 function voteSummary(uid) {
   const l = pubAppsOf(uid).filter(a => isPubApp(uid, a)).map(a => ({ a, v: votesOf(uid, a) })).filter(x => x.v.length); if (!l.length) return '';
   const all = [].concat(...l.map(x => x.v));
-  return '<section class="card"><div class="row between"><h3>⭐ <span>Voti ricevuti</span></h3><span class="pill ok">★ ' + fmtAvg(voteAvg(all)) + '<small>/10</small></span></div>'
-    + l.map(x => '<div class="row between small"><span>' + esc(x.a.name) + '</span><span><b>★ ' + fmtAvg(voteAvg(x.v)) + '</b>/10 · <b>' + x.v.length + '</b> <span>' + (x.v.length === 1 ? 'voto' : 'voti') + '</span></span></div>').join('') + '</section>';
+  return '<section class="card"><div class="row between"><h3>⭐ <span>Voti ricevuti</span></h3><span class="pill ok">★ ' + fmtAvg(voteAvg(all)) + '<small>/10</small>' + (l.length > 1 ? ' <small>media</small>' : '') + '</span></div>'
+    + l.map(x => '<div class="row between small"><span>' + esc(x.a.name) + '</span><span>' + (l.length > 1 ? '<b>★ ' + fmtAvg(voteAvg(x.v)) + '</b>/10 · ' : '') + '<b>' + x.v.length + '</b> <span>' + (x.v.length === 1 ? 'voto' : 'voti') + '</span></span></div>').join('') + '</section>';
 }
 function exploreItems() {
   const q = S.q.trim().toLowerCase(), tab = S.xt;
@@ -817,10 +817,21 @@ function statBlock(uid, a, multi) {
   /* In corso: tester degli scambi che hanno avviato il test sulla mia app e non hanno ancora lasciato il feedback. */
   let swRun = 0; if (a && uid === me) mine().forEach(sw => { if (sw.status !== 'active' || aidOf(sw, me) !== a.id) return; const o = sw.a === me ? sw.b : sw.a; if (ms(sw.start && sw.start[o]) && !(sw.fb && sw.fb[o])) swRun++; });
   const done = Math.min(12, st.done + exDone), run = Math.min(12 - done, ex - exDone + swRun), exDay = ex && !exDone ? Math.max(1, Math.floor((Date.now() - a.ext.start) / DAY) + 1) : 0;
-  return '<div class="card"><div class="row between"><h3>Tester completati' + (multi && a ? ' · ' + esc(a.name) : '') + '</h3><span class="mono">' + done + '/12' + (run ? ' <small class="runcnt">+' + run + ' in corso</small>' : '') + '</span></div>' + meter(done, run)
-    + '<p class="small muted">Google Play chiede 12 tester per 14 giorni consecutivi. Conta ogni persona che ha testato la tua app per 14 giorni e ha lasciato il feedback.' + (run ? ' I tester in corso non contano finché non finiscono i 14 giorni e lasciano il feedback.' : '') + '</p>'
-    + (ex ? '<p class="small muted">' + (exDone ? 'Inclusi ' + ex + ' tester esterni dichiarati da te.' : '🔄 ' + ex + ' tester esterni dichiarati in corso: giorno ' + Math.min(14, exDay) + ' di 14.') + '</p>' : '')
-    + '<div class="row between"><span class="small muted">Valutazione media</span>' + rate(st) + '</div></div>';
+  const exNote = ex ? '<p class="small muted">' + (exDone ? 'Inclusi ' + ex + ' tester esterni dichiarati da te.' : '🔄 ' + ex + ' tester esterni dichiarati in corso: giorno ' + Math.min(14, exDay) + ' di 14.') + '</p>' : '';
+  const info = '<p class="small muted">Google Play chiede 12 tester per 14 giorni consecutivi. Conta ogni persona che ha testato la tua app per 14 giorni e ha lasciato il feedback.' + (run ? ' I tester in corso non contano finché non finiscono i 14 giorni e lasciano il feedback.' : '') + '</p>';
+  const rt = '<div class="row between"><span class="small muted">Valutazione media</span>' + rate(st) + '</div>';
+  const leg = run ? '<div class="stleg"><span><i class="d ok"></i><span>Completato</span></span><span><i class="d run"></i><span>In corso</span></span><span><i class="d no"></i><span>Mancante</span></span></div>' : '';
+  if (multi === 'part') return { done, run, key: a ? a.id : 'main', name: a ? a.name : '', body: meter(done, run) + exNote + rt, run2: run };
+  return '<div class="card"><div class="row between"><h3>Tester completati' + (multi && a ? ' · ' + esc(a.name) : '') + '</h3><span class="mono">' + done + '/12' + (run ? ' <small class="runcnt">+' + run + ' in corso</small>' : '') + '</span></div>' + meter(done, run) + leg + info + exNote + rt + '</div>';
+}
+/* Più app: una sola card con una riga espandibile per app e il testo esplicativo una volta sola. */
+function statBlocks(uid, list) {
+  if (list.length < 2) return list.length ? statBlock(uid, list[0], false) : statBlock(uid);
+  const p = list.map(a => statBlock(uid, a, 'part')), tot = p.reduce((s, x) => s + x.done, 0), run = p.some(x => x.run);
+  return '<div class="card"><div class="row between"><h3>Tester completati</h3><span class="mono muted">' + tot + ' / ' + (12 * p.length) + '</span></div>'
+    + '<div class="stleg"><span><i class="d ok"></i><span>Completato</span></span><span><i class="d run"></i><span>In corso</span></span><span><i class="d no"></i><span>Mancante</span></span></div>'
+    + p.map(x => { const o = !!(S.stOpen && S.stOpen[x.key]); return '<div class="stacc' + (o ? ' open' : '') + '"><button type="button" class="sth" data-act="stToggle" data-k="' + esc(x.key) + '" aria-expanded="' + o + '"><span class="stn">' + esc(x.name) + '</span>' + (x.run ? '<span class="runcnt">+' + x.run + ' in corso</span>' : '') + '<span class="mono">' + x.done + '/12</span><span class="fbarr" aria-hidden="true">▾</span></button><div class="stb"' + (o ? '' : ' hidden') + '>' + x.body + '</div></div>'; }).join('')
+    + '<p class="small muted">Google Play chiede 12 tester per 14 giorni consecutivi. Conta ogni persona che ha testato la tua app per 14 giorni e ha lasciato il feedback.' + (run ? ' I tester in corso non contano finché non finiscono i 14 giorni e lasciano il feedback.' : '') + '</p></div>';
 }
 const keepNote = ap => ap && ap.pub && storeRe(ap).test(ap.store || '') ? '<p class="small"><b>✓ L\'app resta in vetrina Recensioni perché è già pubblicata.</b> La puoi togliere dal Profilo quando vuoi.</p>' : '';
 /* Profilo: app pubblicate rimaste in vetrina dopo aver svuotato lo slot. */
@@ -888,7 +899,8 @@ function slotGrid(u, ap, unl, canUnlock) {
     else h += canUnlock ? '<button type="button" class="sl lock" role="listitem" data-act="slotOpen"><span class="i" aria-hidden="true">🔒</span><b>Extra ' + i + '</b><span>' + MOON_COST + ' 🌙</span></button>'
       : '<div class="sl lock" role="listitem"><span class="i" aria-hidden="true">🔒</span><b>Extra ' + i + '</b><span>' + MOON_COST + ' 🌙</span></div>';
   }
-  return h + '</div><p class="small muted slnote">Principale + ' + unl + ' extra sbloccat' + (unl === 1 ? 'o' : 'i') + (fr ? ' · ' + fr + ' liber' + (fr === 1 ? 'o' : 'i') : '') + (lk ? ' · ' + lk + ' da sbloccare' : ' · tutti sbloccati') + '</p>';
+  const inUse = (ap.name ? 1 : 0) + E, fre = 1 + unl - inUse;
+  return h + '</div><p class="small muted slnote"><b>' + inUse + ' in uso</b>' + (fre ? ' · ' + fre + ' liber' + (fre === 1 ? 'o' : 'i') : '') + (lk ? ' · ' + lk + ' da sbloccare' : ' · tutti gli slot sono sbloccati') + '</p>';
 }
 /* Riga dell'elenco "Le mie app" nel Profilo. */
 function appRow(k, ap, bonus) {
@@ -937,7 +949,7 @@ function profileView(uid, edit) {
     return '<button class="btn ghost sm back" data-act="back">← Indietro</button>'
       + '<div class="card"><div class="row">' + av(uid) + '<div><h2>' + esc(nameOf(uid)) + '</h2><span class="chip">' + esc(u.country || 'Paese n.d.') + '</span></div></div>' + (u.bio ? '<p class="desc">' + esc(u.bio) + '</p>' : '') + '</div>'
       + list.map(a => '<div class="card"><span class="small muted mono">APP DA TESTARE</span><div class="aprow">' + appIc(a) + '<h3 class="appname">' + esc(a.name) + '</h3></div><div class="row"><span class="chip">' + esc(a.cat || 'Altro') + '</span><span class="chip">Cerca: ' + esc(a.want || 'tutti i paesi') + '</span></div>' + (a.desc ? '<p class="desc">' + esc(a.desc) + '</p>' : '') + '</div>').join('')
-      + (list.length ? list.map(a => statBlock(uid, a, list.length > 1)).join('') : statBlock(uid)) + voteSummary(uid) + fbBlock(uid);
+      + statBlocks(uid, list) + voteSummary(uid) + fbBlock(uid);
   }
   const copts = (u.country ? '' : '<option value="">Scegli il tuo paese</option>') + COUNTRIES.map(c => '<option value="' + c + '"' + (u.country === c ? ' selected' : '') + '>' + c + '</option>').join('');
   const bonus = creditsTotal(u); const shown = slotsShown(u);
@@ -965,7 +977,7 @@ function profileView(uid, edit) {
     + shown.map((k, i) => appFields(k, (u.extra && u.extra[k]) || {}, '🧩 Slot App Extra #' + (i + 1), bonus)).join('')
     + '</section></form>'
     + keptCard()
-    + (mineList.length ? mineList.map(a => statBlock(uid, a, mineList.length > 1)).join('') : statBlock(uid)) + voteSummary(uid) + fbBlock(uid);
+    + statBlocks(uid, mineList) + voteSummary(uid) + fbBlock(uid);
 }
 
 /* ---------- Chi siamo & guida ---------- */
@@ -2073,6 +2085,7 @@ document.addEventListener('click', async e => {
       const sub = bg.querySelector('.sub'); if (sub) { sub.textContent = n === 1 ? 'Passo 1 di 2 · Il tuo voto' : 'Passo 2 di 2 · Prova di installazione'; applyDom(sub); }
       bg.scrollTop = 0; return;
     }
+    if (act === 'stToggle') { S.stOpen = S.stOpen || {}; const k = b.dataset.k; S.stOpen[k] = !S.stOpen[k]; const w = b.closest('.stacc'), l = w && w.querySelector('.stb'); if (l) { l.hidden = !S.stOpen[k]; w.classList.toggle('open', S.stOpen[k]); b.setAttribute('aria-expanded', S.stOpen[k]); } S.noRender = true; return; }
     if (act === 'fbToggle') { S.fbOpen = !S.fbOpen; const l = $('#fbls'); if (l) { l.hidden = !S.fbOpen; b.setAttribute('aria-expanded', S.fbOpen); } S.noRender = true; return; }
     if (act === 'sheetOpen') { S.sheet = { k: b.dataset.k, step: 1 }; S.confirmC = S.confirmK = null; render(true); const bg = view.querySelector('.asbg:not([hidden])'); if (bg) bg.scrollTop = 0; return; }
     if (act === 'sheetClose') { S.sheet = null; S.vote = null; S.confirmC = S.confirmK = null; if (S.ico) S.ico = {}; render(true); return; }

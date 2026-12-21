@@ -155,7 +155,17 @@ textarea{min-height:84px;resize:vertical}
 .sl.free{border-style:dashed;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .sl.lock{border-style:dashed;color:var(--muted);background:var(--cell)}
 button.sl{cursor:pointer}
-.slnote{margin:0;font-size:12.5px}
+.slnote{margin:0;font-size:12.5px}.slnote b{color:var(--ink)}
+.stleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.stleg>span{display:inline-flex;align-items:center;gap:5px}
+.stleg .d{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.stleg .d.ok{background:var(--accent)}.stleg .d.run{background:color-mix(in srgb,var(--ok) 22%,var(--surface));box-shadow:inset 0 0 0 2px var(--ok)}.stleg .d.no{background:var(--cell)}
+.stacc{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sth{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;font:600 15px var(--f-body)}
+.sth:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sth .stn{flex:1;min-width:0;overflow-wrap:anywhere}
+.sth .fbarr{color:var(--muted);transition:transform .15s}.stacc.open .fbarr{transform:rotate(180deg)}
+.stb{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}.stb[hidden]{display:none}
 .pfform{display:flex;flex-direction:column;gap:14px}
 .appscard .band{margin:-14px -14px 0;padding:12px 14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .appscard .band h2{display:flex;gap:8px;align-items:center;margin:0}
@@ -565,6 +575,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261225a"></script>
+<script type="module" src="./app.js?v=20261225b"></script>
 </body>
 </html>
