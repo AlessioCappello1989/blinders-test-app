@@ -371,6 +371,8 @@ const E = {
   'Al momento nessun\'altra app è in evidenza: con questo impegno sarai al 1º posto.': 'No other app is featured right now: with this commitment you will be in 1st place.',
   'Lune da impegnare': 'Moons to commit', 'Minimo 10. Più Lune impegni, più in alto vai.': 'Minimum 10. The more Moons you commit, the higher you go.',
   'Breve descrizione': 'Short description', 'Es. Appunti con disegni a mano libera, senza pubblicità.': 'E.g. Notes with freehand drawings, no ads.',
+  'Gestisci budget': 'Manage budget', 'Nessun budget attivo': 'No active budget', 'Proponi scambio': 'Propose swap',
+  'Scegli l\'app che metti in scambio con': 'Choose the app you offer in the swap with',
   'Lune disponibili': 'Available Moons', 'Dopo l\'impegno': 'After committing', '⚠️ Le Lune impegnate andranno perse.': '⚠️ Committed Moons will be lost.',
   '🚀 Conferma e impegna le Lune': '🚀 Confirm and commit the Moons',
   'App in evidenza per 7 giorni!': 'App featured for 7 days!', 'Impegna almeno 10 Lune.': 'Commit at least 10 Moons.', 'Non hai abbastanza Lune.': 'You do not have enough Moons.',

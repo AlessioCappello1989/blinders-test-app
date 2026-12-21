@@ -183,7 +183,7 @@ button.sl{cursor:pointer}
 .topmo{font:600 12px var(--f-body);padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:color-mix(in srgb,var(--warn) 75%,var(--ink));white-space:nowrap}
 .topstrip{display:flex;gap:12px;overflow-x:auto;margin:0 -14px;padding:8px 14px 4px;scroll-snap-type:x proximity}
 .topdv{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:start;min-height:44px}
-.topic{position:relative;display:inline-flex}.topmed{position:absolute;right:-6px;top:-8px;font-size:18px;line-height:1}
+.topic{position:relative;display:inline-flex;margin-bottom:9px}.topmed{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);font-size:15px;line-height:1;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:1px 3px}
 .topn{font-size:12px;font-weight:600;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topnum{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--surface);border:1px solid #B9770E;color:#B9770E;font:700 11px var(--f-body)}
 .topdv.mine .topic>*:first-child{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
@@ -399,7 +399,18 @@ img{max-width:100%}
 .card.app{border:1.5px solid var(--line);border-radius:14px;width:100%;margin:0}
 .card.app>div:last-child{margin-top:auto}
 .card.app .desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.card.app.extra{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:inset 5px 0 0 color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.card.app.extra{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.xhd{display:flex;align-items:center;justify-content:space-between;gap:8px}.xrt{display:flex;align-items:center;gap:6px;flex:none}
+.xmore{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:18px;line-height:1;color:inherit;cursor:pointer}
+.xmenu{margin-left:auto;width:max-content;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}.xmenu[hidden]{display:none}
+.xmenu button{display:block;width:100%;border:0;background:none;padding:10px 14px;font:inherit;font-size:14px;text-align:left;border-radius:8px;color:inherit;cursor:pointer}
+.rch.cant{background:color-mix(in srgb,#E3B84F 24%,var(--surface));color:color-mix(in srgb,#B9770E 85%,var(--ink));font-weight:600}
+.xk{margin-bottom:6px}.xdet{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+.xprog{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.xprog b{font-size:14px}.xnote{margin:0;font-size:12.5px;color:var(--muted)}
+.rwsel{max-width:55%;min-height:36px}
+.popt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px;font:inherit;color:inherit;cursor:pointer}
+.popt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.pon{display:flex;flex-direction:column;min-width:0;flex:1}.prd{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}.popt.on .prd{border:6px solid var(--accent)}
 @media (min-width:1250px) and (hover:hover) and (pointer:fine){#list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .mini{display:flex;flex-direction:column;gap:4px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .mini.extra{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));border-left-width:5px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
@@ -537,6 +548,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261224b"></script>
+<script type="module" src="./app.js?v=20261224c"></script>
 </body>
 </html>

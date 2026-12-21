@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -538,7 +538,7 @@ function exploreItems() {
     return '<div class="empty"><h3>Nessuna app da testare per ora</h3><p class="muted">' + (q || S.fc ? 'Prova con un altro nome, categoria o paese.' : 'Pubblica la tua app dal profilo e invita altri sviluppatori.') + '</p></div>' + note;
   }
   return arr.map(x => {
-    let act = '', pickH = '';
+    let act = '';
     const pubd = isPubApp(x.id, x.a), build = isBuildApp(x.id, x.a);
     if (x.own) act = '';
     else if (x.a.kept) act = '';
@@ -548,31 +548,31 @@ function exploreItems() {
       const elig = mineApps.filter(m => canTest(x.id, me, m.id) && canTest(me, x.id, x.a.id) && !pairOpen(x.id, m.id, x.a.id));
       if (!elig.length) act = tab === 'pub' ? '' : '<p class="small muted">Nessuna delle tue app è compatibile o libera per questo scambio.</p>';
       else {
-        const key = x.id + '-' + x.a.id; const cur = elig.find(m => m.id === S.pick[key]) || elig[0];
-        if (elig.length > 1) pickH = '<label for="pick-' + esc(key) + '">Con quale tua app?<select class="pick" id="pick-' + esc(key) + '" data-key="' + esc(key) + '">' + elig.map(m => '<option value="' + esc(m.id) + '"' + (m.id === cur.id ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select></label>';
-        act = '<button class="btn primary" data-act="propose" data-id="' + esc(x.id) + '" data-oa="' + esc(x.a.id) + '" data-ma="' + esc(cur.id) + '">Proponi scambio 1 a 1</button>';
+        /* Con una sola app compatibile si propone subito; con più app si apre la finestra di scelta. */
+        act = '<button class="btn primary" data-act="' + (elig.length > 1 ? 'proposePick' : 'propose') + '" data-id="' + esc(x.id) + '" data-oa="' + esc(x.a.id) + '" data-ma="' + esc(elig[0].id) + '">Proponi scambio 1 a 1</button>';
       }
     }
     let state = '', extra = '';
     if (pubd) {
       state = '<span class="pill ok">' + storeOnline(x.a) + '</span>';
-      extra = voteBox(x.id, x.a, x.own, false) + '<div class="row"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, true) + '</a>' + (x.own || x.a.kept ? '' : '<button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button>') + '</div>' + linkAdmBox(x.id, x.a);
+      extra = voteBox(x.id, x.a, x.own, false) + '<div class="row"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="' + esc(x.a.store) + '">' + storeBtn(x.a, true) + '</a></div>' + linkAdmBox(x.id, x.a);
     } else if (build) {
       state = '<span class="pill build">🚧 Nel Cantiere</span>';
       const bi = buildInfo(x.a), act2 = Math.max(0, Math.min(12, bi.n));
-      const head = bi.full ? '<b>Giorno ' + bi.day + ' di 14</b><span class="muted">' + Math.round(bi.day / 14 * 100) + '%</span>' : '<b>' + act2 + ' tester su 12</b><span class="muted">' + Math.round(act2 / 12 * 100) + '%</span>';
-      const w = bi.full ? Math.round(bi.day / 14 * 100) : Math.round(act2 / 12 * 100);
-      extra = '<div><div class="row between small">' + head + '</div><div class="bar w" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + w + '"><i style="width:' + w + '%"></i></div></div>'
-        + (bi.full ? '' : '<p class="small muted">Il conto dei 14 giorni parte quando ci sono tutti e 12 i tester.</p>')
-        + '<div class="row between small"><span class="muted">Tester attivi</span><span class="tst" role="img" aria-label="' + act2 + ' tester attivi su 12">' + Array.from({ length: 12 }, (_, k) => '<i class="' + (k < act2 ? 'on' : '') + '"></i>').join('') + '</span></div>'
-        + (bi.ext ? '<p class="small muted">di cui ' + bi.ext + (bi.ext === 1 ? ' esterno' : ' esterni') + '</p>' : '')
-        + (x.own ? '' : '<div><button type="button" class="btn ghost sm" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">Segnala</button></div>');
+      const w = bi.full ? Math.round(bi.day / 14 * 100) : 0;
+      extra = '<div class="xprog"><span class="tst" role="img" aria-label="' + act2 + ' tester attivi su 12">' + Array.from({ length: 12 }, (_, k) => '<i class="' + (k < act2 ? 'on' : '') + '"></i>').join('') + '</span><b>' + (bi.full ? 'Giorno ' + bi.day + ' di 14' : act2 + ' tester su 12') + '</b></div>'
+        + (bi.full ? '<div class="bar w" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + w + '"><i style="width:' + w + '%"></i></div>' : '<p class="xnote">Il conto dei 14 giorni parte quando ci sono tutti e 12 i tester.</p>')
+        + (bi.ext ? '<p class="xnote">di cui ' + bi.ext + (bi.ext === 1 ? ' esterno' : ' esterni') + '</p>' : '');
     }
     const budget = x.own && !x.a.kept ?'<div><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(x.a.id) + '">🌙 <span>Gestione Budget</span></button></div>' : '';
-    return '<article class="card app' + xcls(x.a.id) + '">' + rwBadge(x.a) + '<div class="row between"><button class="who" data-act="user" data-id="' + esc(x.id) + '">' + av(x.id) + '<span class="n">' + esc(nameOf(x.id)) + '</span></button>' + rate(x.st) + '</div>'
-      + '<div><div class="row" style="margin-bottom:4px"><span class="small muted mono">' + (isExtra(x.a.id) ? '' : '📱 ') + 'APP DA TESTARE</span>' + xtag(x.a.id) + (x.own ? '<span class="pill">La tua app</span>' : '') + state + '</div><div class="aprow">' + appIc(x.a) + '<h3 class="appname">' + esc(x.a.name) + '</h3></div><div class="row" style="margin-top:4px"><span class="chip">' + esc(x.a.cat || 'Altro') + '</span>' + (isIos(x.a) ? '<span class="chip">🍎 iOS</span>' : isWeb(x.a) ? '<span class="chip">🌐 Web</span>' : '') + '<span class="chip">' + esc(x.u.country || 'Paese n.d.') + '</span><span class="chip">Cerca: ' + esc(x.a.want || 'tutti i paesi') + '</span><span class="small muted">' + x.st.done + ' tester completati</span></div></div>'
+    const canRep = !x.own && !x.a.kept && (pubd || build), k = x.id + '-' + x.a.id;
+    return '<article class="card app' + xcls(x.a.id) + '"><div class="xhd"><button class="who" data-act="user" data-id="' + esc(x.id) + '">' + av(x.id) + '<span class="n">' + esc(nameOf(x.id)) + '</span></button><span class="xrt">' + rwBadge(x.a) + (canRep ? '<button type="button" class="xmore" data-act="xmenu" aria-label="Altre azioni" aria-expanded="false">⋯</button>' : '') + '</span></div>'
+      + (canRep ? '<div class="xmenu" hidden><button type="button" data-act="report" data-id="' + esc(x.id) + '" data-a="' + esc(x.a.id) + '">🚩 <span>Segnala</span></button></div>' : '')
+      + '<div><div class="small muted mono xk">' + (isExtra(x.a.id) ? '' : '📱 ') + 'APP DA TESTARE' + (isExtra(x.a.id) ? ' · <span>🧩 App extra</span>' : '') + '</div><div class="aprow">' + appIc(x.a) + '<div style="min-width:0"><h3 class="appname">' + esc(x.a.name) + '</h3>' + rate(x.st) + '</div></div>'
+      + '<div class="rchips"><span class="rch">' + esc(x.a.cat || 'Altro') + '</span>' + (isIos(x.a) ? '<span class="rch">🍎 iOS</span>' : isWeb(x.a) ? '<span class="rch">🌐 Web</span>' : '') + '<span class="rch">' + esc(x.u.country || 'Paese n.d.') + '</span>' + (state ? state.replace('class="pill ok"', 'class="rch ok"').replace('class="pill build"', 'class="rch cant"') : '') + (x.own ? '<span class="rch own">La tua app</span>' : '') + '</div>'
+      + '<p class="xdet"><span>Cerca: ' + esc(x.a.want || 'tutti i paesi') + '</span> · <span>' + x.st.done + ' tester completati</span></p></div>'
       + (x.a.desc ? '<p class="desc">' + esc(x.a.desc) + '</p>' : '')
-      + extra + pickH + (act ? '<div>' + act + '</div>' : '') + budget + '</article>';
+      + extra + (act ? '<div>' + act + '</div>' : '') + budget + '</article>';
   }).join('') + note;
 }
 const countryOk2 = () => !!countryOf(me);
@@ -651,10 +651,22 @@ const shortN = s => { s = String(s || ''); return s.length > 9 ? s.slice(0, 8) +
 const reviewsView = () => '<h2 class="rtitle">Recensioni</h2><div class="rbar"><span class="rbt"><b>Solo app e siti online</b> · <span>Voti interni 1–10, separati dagli store</span></span><button type="button" class="rlk" data-act="rulesOpen">Leggi regole</button></div>'
   + '<input id="rq" class="rsrch" type="search" value="' + esc(S.rq || '') + '" placeholder="Cerca un\'app" aria-label="Cerca un\'app"><div class="rflt" id="rflt">' + rfBar() + '</div>' + boostStrip() + '<div id="rlist">' + reviewItems() + '</div>';
 /* Le mie app con la ricompensa attuale e l'accesso alla Gestione Budget. */
+const rwStatus = a => a ? (rwReward(a) ? '<span class="rwb in">Guadagna +' + rwReward(a) + ' 🌙</span>' : '<span class="muted">Nessun budget attivo</span>') : '';
 function ownRw() {
   const l = appsOf(me); if (!l.length) return '';
+  const a = l.find(x => x.id === S.rwSel) || l[0];
   return '<section class="card rwcard"><h3>🌙 <span>Ricompensa per i tuoi tester</span></h3><p class="small muted">Offri Lune a chi completa i 14 giorni di test: le app con la ricompensa più alta compaiono in cima a Esplora.</p>'
-    + l.map(a => '<div class="rwrow"><span class="small"><b>' + esc(a.name) + '</b> ' + (rwReward(a) ? '<span class="rwb in">Guadagna +' + rwReward(a) + ' 🌙</span>' : '<span class="muted">Nessuna ricompensa</span>') + '</span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '"><span>Gestione Budget</span></button></div>').join('') + '</section>';
+    + '<div class="rwrow">' + (l.length > 1 ? '<select id="rwsel" class="rwsel" aria-label="App">' + l.map(x => '<option value="' + esc(x.id) + '"' + (x.id === a.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '<b>' + esc(a.name) + '</b>')
+    + '<span id="rwst">' + rwStatus(a) + '</span><button type="button" class="btn ghost sm" data-act="budget" data-a="' + esc(a.id) + '"><span>Gestisci budget</span></button></div></section>';
+}
+/* Scelta dell'app con cui proporre lo scambio (quando ne ho più di una compatibile). */
+function openPropPick(oid, oa) {
+  const them = appOf(oid, oa); if (!them) return;
+  const el = appsOf(me).filter(m => canTest(oid, me, m.id) && canTest(me, oid, oa) && !pairOpen(oid, m.id, oa));
+  if (!el.length) { toast('Nessuna delle tue app è compatibile o libera per questo scambio.'); return; }
+  openModal('Con quale tua app?', '<p class="small muted"><span>Scegli l\'app che metti in scambio con</span> <b>' + esc(them.name) + '</b></p>'
+    + el.map(m => '<button type="button" class="popt" role="radio" aria-checked="false" data-act="proppick" data-ma="' + esc(m.id) + '">' + appIc(m) + '<span class="pon"><b>' + esc(m.name) + '</b><span class="small muted">' + (rwReward(m) ? 'Guadagna +' + rwReward(m) + ' 🌙' : 'Nessun budget attivo') + '</span></span><i class="prd" aria-hidden="true"></i></button>').join('')
+    + '<button type="button" class="btn primary" disabled data-act="propose" data-id="' + esc(oid) + '" data-oa="' + esc(oa) + '" data-ma="">Proponi scambio</button><button type="button" class="btn ghost" data-act="aboutClose">Annulla</button>');
 }
 /* Chi aiuta di più: chi ha più scambi aperti e già avviati, nel mese in corso. Si ricalcola a ogni apertura, quindi si aggiorna di giorno in giorno. */
 /* Per la fila uso l'app che sta facendo i test (non quella già in vetrina): prima con icona, poi qualunque, poi una pubblicata. */
@@ -674,7 +686,7 @@ function topHelpers() {
   if (!l.length) return '';
   const mese = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'][new Date().getMonth()];
   return '<section class="tophd card"><div class="row between"><h3>🏆 Chi aiuta di più</h3><span class="topmo">' + mese + '</span></div><div class="topstrip">'
-    + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(nameOf(u)) + '</span><span class="small muted">' + n + (n === 1 ? ' scambio' : ' scambi') + '</span></button>').join('') + '</div></section>';
+    + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(shortN(nameOf(u).length < 3 ? 'Dev ' + nameOf(u) : nameOf(u))) + '</span><span class="small muted">' + n + (n === 1 ? ' scambio' : ' scambi') + '</span></button>').join('') + '</div></section>';
 }
 const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2"><label for="q">Cerca un\'app<input id="q" type="search" value="' + esc(S.q) + '" placeholder="Nome, categoria o sviluppatore"></label>' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
 
@@ -2106,6 +2118,9 @@ document.addEventListener('click', async e => {
     if (act === 'pdescEdit') { openPdesc(b.dataset.a); return; }
     if (act === 'pdescClose') { closePdesc(); return; }
     if (act === 'pdescSave') { await pdescSave(); return; }
+    if (act === 'xmenu') { const m = b.closest('.card') && b.closest('.card').querySelector('.xmenu'); if (m) { m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); } return; }
+    if (act === 'proposePick') { openPropPick(b.dataset.id, b.dataset.oa); return; }
+    if (act === 'proppick') { const md = b.closest('.modal'); if (md) { md.querySelectorAll('.popt').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-checked', String(o === b)); }); const go = md.querySelector('[data-act="propose"]'); if (go) { go.dataset.ma = b.dataset.ma; go.disabled = false; } } return; }
     if (act === 'rulesOpen') { openRules(); return; }
     if (act === 'rfilt') { S.rf = b.dataset.f; rfDraw(); return; }
     if (act === 'vtoggle') { const k = b.dataset.k; S.vx = S.vx || {}; S.vx[k] = !S.vx[k]; b.setAttribute('aria-expanded', String(!!S.vx[k])); const l = b.closest('.vbox'); const ls = l && l.querySelector('.vlist'); if (ls) ls.classList.toggle('open', !!S.vx[k]); return; }
@@ -2348,6 +2363,7 @@ document.addEventListener('click', async e => {
       await setDoc(doc(db, 'userPrivate', me), pv);
       S.confirmK = null; S.sheet = null; toast('App conclusa. Lo slot si è azzerato: per riaverlo servono altre Lune.');
     } else if (act === 'propose') {
+      closeAbout();
       const oA = b.dataset.oa || 'main'; const them = appOf(id, oA);
       const sel = document.getElementById('pick-' + id + '-' + oA);
       const mA = (sel && sel.value) || b.dataset.ma || 'main'; const mineA = appOf(me, mA);
@@ -2460,7 +2476,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { const t = e.target; if (t && t.classList && t.classList.contains('pubck')) { const w = $('#f-pubf-' + t.id.slice(6)); if (w) w.hidden = !t.checked; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; } });
-document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
+document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'rwsel') { S.rwSel = t.value; const ap = appsOf(me).find(x => x.id === t.value), st = $('#rwst'), bt = t.parentElement && t.parentElement.querySelector('[data-act="budget"]'); if (st) st.innerHTML = rwStatus(ap); if (bt) bt.dataset.a = t.value; } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'af') {
