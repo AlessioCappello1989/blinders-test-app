@@ -442,6 +442,23 @@ img{max-width:100%}
 .secgrid button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .seg .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:color-mix(in srgb,currentColor 18%,transparent);font-size:12px;text-align:center}
+.secgrid .cnt{min-width:30px;padding:2px 0;text-align:center;font-weight:700}
+.secgrid button.zero:not(.on) .cnt,.seg button.zero:not(.on) .cnt{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-weight:500}
+.secgrid button.zero:not(.on),.seg button.zero:not(.on){color:var(--muted)}
+.pair{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.pair .side{display:flex;flex-direction:column;gap:3px;padding:10px 12px}
+.pair .side+.side{border-top:1px solid var(--line)}
+.pair .sdk{font:500 11px var(--f-mono);letter-spacing:.06em;color:var(--muted)}
+.pair .sdn{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pair .sdn b{min-width:0;overflow-wrap:anywhere}
+.xt{flex:none;font:600 11px var(--f-body);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink);white-space:nowrap}
+.trk{display:flex;flex-direction:column;gap:6px}
+.trk .tracker{gap:4px}.trk .tracker i{height:12px;border-radius:999px}
+.trkf{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.trkd{font:600 13px var(--f-mono);color:var(--muted)}
+.trkl{display:inline-flex;align-items:center;gap:5px;font:500 11px var(--f-body);color:var(--muted)}
+.trkl .lg{width:10px;height:10px;border-radius:99px;background:var(--cell);margin-left:6px}.trkl .lg:first-child{margin-left:0}
+.trkl .lg.on{background:var(--ok)}.trkl .lg.now{background:var(--warn)}
 .dd{position:relative}
 .ddb{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;font:600 15px var(--f-body);cursor:pointer;text-align:left}
 .ddb:focus-visible,.opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -548,6 +565,6 @@ try{
   }
 }catch(e){}
 </script>
-<script type="module" src="./app.js?v=20261224d"></script>
+<script type="module" src="./app.js?v=20261225a"></script>
 </body>
 </html>

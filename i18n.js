@@ -79,7 +79,7 @@ const E = {
   'Accedi per iniziare': 'Sign in to get started',
   "Sei stato invitato da un amico: registrati e pubblica la tua prima app e il tuo amico riceve 100 🌙. ": 'A friend invited you: sign up and publish your first app and your friend gets 100 🌙. ',
   "Invita un amico e guadagna Lune": 'Invite a friend and earn Moons',
-  'Tutti': 'All', 'Da testare': 'To test', 'Testati': 'Tested', 'Filtra per test di oggi': 'Filter by today\'s test', '✅ Testato oggi': '✅ Tested today',
+  'Trascorso': 'Elapsed', 'Oggi': 'Today', 'Da fare': 'To do', 'Tutti': 'All', 'Da testare': 'To test', 'Testati': 'Tested', 'Filtra per test di oggi': 'Filter by today\'s test', '✅ Testato oggi': '✅ Tested today',
   'Nessuno scambio in questa sezione.': 'No swaps in this section.',
   'Solo per te · amministratore': 'Only for you · administrator', 'Link del Play Store': 'Play Store link', 'Non è un link del Play Store': 'Not a Play Store link',
   'Questo non è un link del Play Store. Usa quello della tua app, ad esempio https://play.google.com/store/apps/details?id=it.tuonome.app': 'This is not a Play Store link. Use your app\'s link, for example https://play.google.com/store/apps/details?id=com.yourname.app',

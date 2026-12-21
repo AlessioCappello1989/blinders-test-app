@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261224c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261225a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -81,6 +81,7 @@ const compat = (a, aA, b, bA) => canTest(a, b, bA) && canTest(b, a, aA);
 const isExtra = aid => !!aid && aid !== 'main' && aid[0] !== 'p';
 const xcls = aid => isExtra(aid) ? ' extra' : '';
 const xtag = aid => isExtra(aid) ? '<span class="pill ok">🧩 App extra</span>' : '';
+const xtagS = aid => isExtra(aid) ? '<span class="xt">🧩 App extra</span>' : '';
 const aidOf = (s, uid) => (s.appIds && s.appIds[uid]) || 'main';
 function mine() { const a = []; S.swaps.forEach((s, id) => a.push(Object.assign({ id }, s))); return a.sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0)); }
 const isOpenSwap = s => s.status !== 'declined' && !isDone(s);
@@ -750,11 +751,11 @@ function swapCard(s, arch) {
   const o = s.a === me ? s.b : s.a; const el = elapsed(s, me);
   const oa = (s.apps && s.apps[o] && s.apps[o].name) || 'la sua app', ma = (s.apps && s.apps[me] && s.apps[me].name) || 'la tua app';
   let h = '<article class="card"><div class="row between"><button class="who" data-act="swap" data-id="' + esc(s.id) + '">' + av(o) + '<span class="n">' + esc(nameOf(o)) + '</span>' + (unreadInfo(s).n ? '<span class="dot" role="status" aria-label="' + unreadInfo(s).n + ' novità">' + (unreadInfo(s).n > 9 ? '9+' : unreadInfo(s).n) + '</span>' : '') + '</button>' + statusPill(s) + '</div>'
-    + '<div class="mini' + xcls(aidOf(s, o)) + '"><span class="small muted mono">TU TESTI</span><div class="row between"><b>' + esc(oa) + '</b>' + xtag(aidOf(s, o)) + '</div></div>'
-    + '<div class="mini' + xcls(aidOf(s, me)) + '"><span class="small muted mono">LUI TESTA</span><div class="row between"><b>' + esc(ma) + '</b>' + xtag(aidOf(s, me)) + '</div></div>'
+    + '<div class="pair"><div class="side"><span class="sdk">TU TESTI</span><div class="sdn"><b>' + esc(oa) + '</b>' + xtagS(aidOf(s, o)) + '</div></div>'
+    + '<div class="side"><span class="sdk">LUI TESTA</span><div class="sdn"><b>' + esc(ma) + '</b>' + xtagS(aidOf(s, me)) + '</div></div></div>'
     + (unreadOf(s).length ? '<div class="row">' + unreadOf(s).map(l => '<span class="pill warn">' + l + '</span>').join('') + '</div>' : '');
   const pr = prepState(s), pl = fbLine(s) || (pr ? prepLine(pr) : '');
-  if (s.status === 'active' && !isDone(s)) h += tracker(el) + (pl || '<p class="small muted mono">' + esc(dayLabel(el)) + '</p>') + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
+  if (s.status === 'active' && !isDone(s)) h += '<div class="trk">' + tracker(el) + '<div class="trkf"><span class="trkd">' + esc(dayLabel(el)) + '</span><span class="trkl"><span class="lg on"></span><span>Trascorso</span><span class="lg now"></span><span>Oggi</span><span class="lg"></span><span>Da fare</span></span></div></div>' + (pl || '') + (testedToday(s) ? '<div><span class="pill ok">✅ Testato oggi</span></div>' : '');
   if (s.status === 'proposed' && s.b === me) h += '<div class="row"><button class="btn primary" data-act="accept" data-id="' + esc(s.id) + '">Accetta</button><button class="btn ghost" data-act="decline" data-id="' + esc(s.id) + '">Rifiuta</button></div>';
   else h += '<div class="row">' + (pr && pr.task === 'mail' ? '<button class="btn or" data-act="shareEmail" data-id="' + esc(s.id) + '">✉️ Condividi email</button>' : '') + '<button class="btn" data-act="swap" data-id="' + esc(s.id) + '">Apri</button>'
     + (renewOk(s) ? renewBtn(s, 'primary') : '')
@@ -778,13 +779,13 @@ function swapsView() {
   const isBlk = s => { const p = prepState(s); return !!(p && p.blocked); }, nPrep = prog.filter(isBlk).length, ready = prog.filter(s => !isBlk(s));
   const tf = S.swapTf === 'todo' || S.swapTf === 'done' || (S.swapTf === 'prep' && nPrep) ? S.swapTf : '';
   const nDone = ready.filter(testedToday).length, shown = tf === 'prep' ? prog.filter(isBlk) : tf === 'todo' ? ready.filter(s => !testedToday(s)) : tf === 'done' ? ready.filter(testedToday) : prog;
-  const tfBar = prog.length ? '<div class="seg" role="tablist" aria-label="Filtra per test di oggi">' + [['', 'Tutti', prog.length]].concat(nPrep ? [['prep', 'Da preparare', nPrep]] : [], [['todo', 'Da testare', ready.length - nDone], ['done', 'Testati', nDone]]).map(x => '<button type="button" role="tab" aria-selected="' + (tf === x[0]) + '" class="' + (tf === x[0] ? 'on' : '') + '" data-act="swaptf" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + x[2] + '</span></button>').join('') + '</div>' : '';
+  const tfBar = prog.length ? '<div class="seg" role="tablist" aria-label="Filtra per test di oggi">' + [['', 'Tutti', prog.length]].concat(nPrep ? [['prep', 'Da preparare', nPrep]] : [], [['todo', 'Da testare', ready.length - nDone], ['done', 'Testati', nDone]]).map(x => '<button type="button" role="tab" aria-selected="' + (tf === x[0]) + '" class="' + (tf === x[0] ? 'on' : '') + (x[2] ? '' : ' zero') + '" data-act="swaptf" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + x[2] + '</span></button>').join('') + '</div>' : '';
   const inCorso = prog.length ? '<section class="stack"><h2>In corso</h2>' + tfBar + (shown.length ? shown.map(x => swapCard(x)).join('') : '<p class="muted">' + (tf === 'todo' ? 'Hai testato tutto per oggi.' : 'Nessun test registrato oggi.') + '</p>') + '</section>' : '';
   /* Filtro per sezione: In corso / Richieste ricevute / Richieste inviate / Completati. */
   const recv = all.filter(s => s.status === 'proposed' && s.b === me), sent = all.filter(s => s.status === 'proposed' && s.a === me), ended = all.filter(isDone);
   const SECS = [['run', 'In corso', prog.length], ['recv', 'Richieste ricevute', recv.length], ['sent', 'Richieste inviate', sent.length], ['end', 'Completati', ended.length + arch.length]];
   if (!SECS.some(x => x[0] === S.swapSec)) S.swapSec = 'run';
-  const secBar = '<div class="secgrid" role="tablist" aria-label="Sezione">' + SECS.map(x => '<button type="button" role="tab" aria-selected="' + (S.swapSec === x[0]) + '" class="' + (S.swapSec === x[0] ? 'on' : '') + (x[0] === 'recv' && x[2] ? ' hot' : '') + '" data-act="swapsec" data-v="' + x[0] + '"><span>' + x[1] + '</span><span class="cnt">' + x[2] + '</span></button>').join('') + '</div>';
+  const secBar = '<div class="secgrid" role="tablist" aria-label="Sezione">' + SECS.map(x => '<button type="button" role="tab" aria-selected="' + (S.swapSec === x[0]) + '" class="' + (S.swapSec === x[0] ? 'on' : '') + (x[0] === 'recv' && x[2] ? ' hot' : '') + (x[2] ? '' : ' zero') + '" data-act="swapsec" data-v="' + x[0] + '"><span>' + x[1] + '</span><span class="cnt">' + x[2] + '</span></button>').join('') + '</div>';
   const none = '<p class="muted">Nessuno scambio in questa sezione.</p>';
   let body;
   if (S.swapSec === 'run') body = inCorso || none;
