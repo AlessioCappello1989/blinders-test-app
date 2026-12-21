@@ -688,7 +688,7 @@ function topHelpers() {
   return '<section class="tophd card"><div class="row between"><h3>🏆 Chi aiuta di più</h3><span class="topmo">' + mese + '</span></div><div class="topstrip">'
     + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(shortN(nameOf(u).length < 3 ? 'Dev ' + nameOf(u) : nameOf(u))) + '</span><span class="small muted">' + n + (n === 1 ? ' scambio' : ' scambi') + '</span></button>').join('') + '</div></section>';
 }
-const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2"><label for="q">Cerca un\'app<input id="q" type="search" value="' + esc(S.q) + '" placeholder="Nome, categoria o sviluppatore"></label>' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
+const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2">' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
 
 /* Archivio personale: scambi completati nascosti dall'elenco (salvati nel tuo profilo, l'altro non se ne accorge). */
 const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
