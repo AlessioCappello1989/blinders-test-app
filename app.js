@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261228a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261229a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -689,7 +689,12 @@ function topHelpers() {
   return '<section class="tophd card"><div class="row between"><h3>🏆 Chi aiuta di più</h3><span class="topmo">' + mese + '</span></div><div class="topstrip">'
     + l.map(([u, n], i) => '<button type="button" class="topdv" data-act="user" data-id="' + esc(u) + '"><span class="topic">' + appIc(topApp(u) || { name: nameOf(u) }, '') + (i < 3 ? '<span class="topmed" aria-hidden="true">' + ['🥇', '🥈', '🥉'][i] + '</span>' : '') + '</span><span class="topn">' + esc(shortN(nameOf(u).length < 3 ? 'Dev ' + nameOf(u) : nameOf(u))) + '</span><span class="small muted">' + n + (n === 1 ? ' scambio' : ' scambi') + '</span></button>').join('') + '</div></section>';
 }
-const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2">' + countryFilter() + '</div>' + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
+/* Invito discreto verso Recensioni (In evidenza / Voti): si può nascondere, la scelta resta sul telefono. */
+const invHidden = () => { try { return localStorage.getItem('ib_inv') === '1'; } catch (e) { return false; } };
+const invBox = () => invHidden() ? '' : '<div class="invb"><div class="invg"><button type="button" class="invc" data-act="invgo" data-f="rec"><span class="invt" aria-hidden="true">🚀</span><b>In evidenza</b><span>Promuovi la tua app</span></button>'
+  + '<button type="button" class="invc" data-act="invgo" data-f="rw"><span class="invt" aria-hidden="true">⭐</span><b>Vota e guadagna</b><span>Lune per ogni voto</span></button></div>'
+  + '<div class="invx"><button type="button" class="btn ghost sm" data-act="invhide">Nascondi</button></div></div>';
+const exploreView = () => statsBanner() + ownRw() + xtabs() + '<div class="grid2">' + countryFilter() + '</div>' + invBox() + topHelpers() + '<div id="list" class="stack">' + exploreItems() + '</div>' + inviteBox(true);
 
 /* Archivio personale: scambi completati nascosti dall'elenco (salvati nel tuo profilo, l'altro non se ne accorge). */
 const archSet = () => new Set(((S.users.get(me) || {}).arch) || []);
@@ -2146,6 +2151,8 @@ document.addEventListener('click', async e => {
     if (act === 'xmenu') { const m = b.closest('.card') && b.closest('.card').querySelector('.xmenu'); if (m) { m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); } return; }
     if (act === 'proposePick') { openPropPick(b.dataset.id, b.dataset.oa); return; }
     if (act === 'proppick') { const md = b.closest('.modal'); if (md) { md.querySelectorAll('.popt').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-checked', String(o === b)); }); const go = md.querySelector('[data-act="propose"]'); if (go) { go.dataset.ma = b.dataset.ma; go.disabled = false; } } return; }
+    if (act === 'invgo') { S.rf = b.dataset.f === 'rw' ? 'rw' : 'rec'; S.tab = 'reviews'; S.route = null; render(true); window.scrollTo(0, 0); return; }
+    if (act === 'invhide') { try { localStorage.setItem('ib_inv', '1'); } catch (e) {} render(true); return; }
     if (act === 'rulesOpen') { openRules(); return; }
     if (act === 'rfilt') { S.rf = b.dataset.f; rfDraw(); return; }
     if (act === 'vtoggle') { const k = b.dataset.k; S.vx = S.vx || {}; S.vx[k] = !S.vx[k]; b.setAttribute('aria-expanded', String(!!S.vx[k])); const l = b.closest('.vbox'); const ls = l && l.querySelector('.vlist'); if (ls) ls.classList.toggle('open', !!S.vx[k]); return; }

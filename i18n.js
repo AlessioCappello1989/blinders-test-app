@@ -169,6 +169,7 @@ const E = {
   'Copia non disponibile': 'Copy not available',
   /* admin */
   'Sblocca con il codice': 'Unlock with code', 'Codice utente': 'User code', 'Sblocca +1 slot': 'Unlock +1 slot',
+  'Nascondi': 'Hide', 'Vota e guadagna': 'Vote and earn', 'Promuovi la tua app': 'Promote your app', 'Lune per ogni voto': 'Moons for every vote',
   'Amministratori (solo tu)': 'Administrators (only you)', 'Scambi fermi (admin)': 'Stalled swaps (admin)', 'Vetrina: segnalazioni (admin)': 'Showcase: reports (admin)',
   "Chi nomini può moderare la vetrina e gli scambi fermi. Solo tu gestisci pagamenti e slot e nomini altri amministratori. La persona deve accedere con quell'account Google, con email verificata.": 'Anyone you appoint can moderate the showcase and stalled swaps. Only you manage payments and slots and appoint other administrators. The person must sign in with that Google account, with a verified email.',
   'Email Google': 'Google email', 'Nomina amministratore': 'Appoint administrator', 'Revoca': 'Revoke', 'Nessun altro amministratore.': 'No other administrators.',
