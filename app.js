@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261225b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261228a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1678,18 +1678,29 @@ async function grantSlot(uid) {
   try { await deleteDoc(doc(db, 'slotRequests', uid)); } catch (e) { /* nessuna richiesta */ }
   return n;
 }
-const isAdminUser = () => !!(auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL && auth.currentUser.emailVerified);
+/* Proprietario (fisso) e amministratori nominati dal proprietario (documenti in «admins», id = email in minuscolo). */
+const isOwner = () => !!(auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL && auth.currentUser.emailVerified);
+const isAdminUser = () => isOwner() || !!(S.adm && auth && auth.currentUser && auth.currentUser.emailVerified);
+function adminsBox() {
+  if (!isOwner()) return '';
+  const l = []; (S.admins || new Map()).forEach((r, em) => l.push([em, r]));
+  l.sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  return '<section class="card"><h3>Amministratori (solo tu)</h3><p class="small muted">Chi nomini può moderare la vetrina e gli scambi fermi. Solo tu gestisci pagamenti e slot e nomini altri amministratori. La persona deve accedere con quell\'account Google, con email verificata.</p>'
+    + '<label for="adm-mail">Email Google<input id="adm-mail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome@gmail.com"></label><div><button type="button" class="btn primary sm" data-act="admAdd">Nomina amministratore</button></div>'
+    + (l.length ? l.map(x => '<div class="box"><div class="row between"><b style="overflow-wrap:anywhere">' + esc(x[0]) + '</b><button type="button" class="btn ghost sm" data-act="admDel" data-id="' + esc(x[0]) + '">Revoca</button></div><span class="small muted">Nominato il ' + fmtD(x[1].at || Date.now()) + '</span></div>').join('') : '<p class="small muted">Nessun altro amministratore.</p>') + '</section>';
+}
 function adminBox() {
   if (!isAdminUser()) return '';
+  if (!isOwner()) return staleBox() + reportsBox();
   const l = []; S.reqs.forEach((r, uid) => l.push([uid, r]));
   l.sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   const byCode = '<div class="box"><b>Sblocca con il codice</b><p class="small muted">Se hai ricevuto un pagamento ma non c\'è la richiesta, incolla qui il codice scritto nel messaggio di PayPal.</p><label for="adm-code">Codice utente<input id="adm-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Incolla il codice"></label><div><button type="button" class="btn primary sm" data-act="adminGrantCode">Sblocca +1 slot</button></div></div>';
-  return '<section class="card"><h3>Richieste slot (solo tu)</h3>' + byCode + (l.length ? l.map(x => '<div class="box"><div class="row between"><b>' + esc(nameOf(x[0])) + '</b><span class="small muted">' + fmtD(x[1].at || Date.now()) + '</span></div><p class="small">PayPal: ' + esc(x[1].payer || 'non indicato') + '</p><code class="small" style="overflow-wrap:anywhere">' + esc(x[0]) + '</code><div class="row"><button type="button" class="btn primary sm" data-act="adminGrant" data-id="' + esc(x[0]) + '">Sblocca +1 slot</button><button type="button" class="btn ghost sm" data-act="adminDrop" data-id="' + esc(x[0]) + '">Elimina richiesta</button></div></div>').join('') : '<p class="small muted">Nessuna richiesta in attesa.</p>') + '</section>' + staleBox() + reportsBox();
+  return '<section class="card"><h3>Richieste slot (solo tu)</h3>' + byCode + (l.length ? l.map(x => '<div class="box"><div class="row between"><b>' + esc(nameOf(x[0])) + '</b><span class="small muted">' + fmtD(x[1].at || Date.now()) + '</span></div><p class="small">PayPal: ' + esc(x[1].payer || 'non indicato') + '</p><code class="small" style="overflow-wrap:anywhere">' + esc(x[0]) + '</code><div class="row"><button type="button" class="btn primary sm" data-act="adminGrant" data-id="' + esc(x[0]) + '">Sblocca +1 slot</button><button type="button" class="btn ghost sm" data-act="adminDrop" data-id="' + esc(x[0]) + '">Elimina richiesta</button></div></div>').join('') : '<p class="small muted">Nessuna richiesta in attesa.</p>') + '</section>' + adminsBox() + staleBox() + reportsBox();
 }
 /* Scambi fermi: solo il proprietario del sito. Si annullano e si cancellano gli screenshot. */
 const lastAct = s => Math.max(s.createdAt || 0, s.acceptedAt || 0, ms(s.start && s.start[s.a]), ms(s.start && s.start[s.b]));
 function staleBox() {
-  let h = '<section class="card"><h3>Scambi fermi (solo tu)</h3><p class="small muted">Scambi attivi senza novità da molti giorni. Annullandoli si cancellano anche gli screenshot di installazione.</p>'
+  let h = '<section class="card"><h3>Scambi fermi (admin)</h3><p class="small muted">Scambi attivi senza novità da molti giorni. Annullandoli si cancellano anche gli screenshot di installazione.</p>'
     + '<div class="row"><label for="st-days" style="flex:1">Giorni di fermo<input id="st-days" type="number" min="1" max="365" value="' + S.staleDays + '"></label><button type="button" class="btn sm" data-act="adminStale">Cerca</button></div>';
   if (S.stale) {
     if (!S.stale.length) h += '<p class="small muted">Nessuno scambio fermo.</p>';
@@ -1703,7 +1714,7 @@ function reportsBox() {
   const g = new Map(); S.reports.forEach(r => { const k = r.uid + '_' + r.aid; const e = g.get(k) || { uid: r.uid, aid: r.aid, n: 0 }; e.n++; g.set(k, e); });
   if (!g.size && !S.hidden.size) return '';
   const nm = (uid, aid) => { const a = appOf(uid, aid) || keptOf(uid).find(x => x.id === aid); return (a ? a.name : 'App') + ' · ' + nameOf(uid); };
-  let h = '<section class="card"><h3>Vetrina: segnalazioni (solo tu)</h3>';
+  let h = '<section class="card"><h3>Vetrina: segnalazioni (admin)</h3>';
   g.forEach((e, k) => { const a = appOf(e.uid, e.aid); h += '<div class="box"><div class="row between"><b>' + esc(nm(e.uid, e.aid)) + '</b><span class="small muted">' + e.n + (e.n === 1 ? ' segnalazione' : ' segnalazioni') + '</span></div>' + (a && a.store ? '<p class="small" style="overflow-wrap:anywhere"><a href="' + esc(a.store) + '" target="_blank" rel="noopener noreferrer">' + esc(a.store) + '</a></p>' : '') + '<div class="row"><button type="button" class="btn primary sm" data-act="hideApp" data-k="' + esc(k) + '">Togli dalla vetrina</button><button type="button" class="btn ghost sm" data-act="dropReports" data-k="' + esc(k) + '">Ignora</button></div></div>'; });
   if (S.hidden.size) { h += '<p class="small muted">Tolte dalla vetrina</p>'; S.hidden.forEach(k => { const i = k.lastIndexOf('_'); h += '<div class="box"><div class="row between"><b>' + esc(nm(k.slice(0, i), k.slice(i + 1))) + '</b><button type="button" class="btn ghost sm" data-act="unhideApp" data-k="' + esc(k) + '">Rimetti in vetrina</button></div></div>'; }); }
   return h + '</section>';
@@ -2280,8 +2291,17 @@ document.addEventListener('click', async e => {
       const payer = (($('#slot-payer') || {}).value || '').trim().slice(0, 100);
       await setDoc(doc(db, 'slotRequests', me), { at: Date.now(), payer });
       toast('Richiesta inviata. Sblocchiamo lo slot dopo aver verificato il pagamento.'); closeSlot();
+    } else if (act === 'admAdd') {
+      if (!isOwner()) return;
+      const em = (($('#adm-mail') || {}).value || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || em.length > 120) { toast('Scrivi un\'email valida.'); return; }
+      if (em === ADMIN_EMAIL) { toast('Questa è già la tua email.'); return; }
+      await setDoc(doc(db, 'admins', em), { at: Date.now() }); const f = $('#adm-mail'); if (f) f.value = ''; toast('Amministratore nominato: ' + em);
+    } else if (act === 'admDel') {
+      if (!isOwner()) return;
+      await deleteDoc(doc(db, 'admins', id)); toast('Amministratore revocato');
     } else if (act === 'adminGrant') {
-      if (!isAdminUser()) return;
+      if (!isOwner()) return;
       await grantSlot(id); toast('Slot sbloccato per ' + nameOf(id));
     } else if (act === 'adminStale' || act === 'adminStaleOne' || act === 'adminProofOnly' || act === 'adminStaleAll') {
       if (!isAdminUser()) return;
@@ -2302,7 +2322,7 @@ document.addEventListener('click', async e => {
         const gone = new Set(todo.map(x => x.id)); S.stale = (S.stale || []).filter(x => !gone.has(x.id)); toast(todo.length === 1 ? 'Scambio annullato, foto cancellate' : todo.length + ' scambi annullati, foto cancellate');
       }
     } else if (act === 'adminGrantCode') {
-      if (!isAdminUser()) return;
+      if (!isOwner()) return;
       const code = (($('#adm-code') || {}).value || '').trim();
       if (!code || !S.users.has(code)) { toast('Codice non trovato. Controlla di averlo copiato per intero.'); return; }
       const n = await grantSlot(code); toast('Slot sbloccato per ' + nameOf(code) + ' (totale pagati: ' + n + ')');
@@ -2341,7 +2361,7 @@ document.addEventListener('click', async e => {
       const dels = []; S.reports.forEach((r, rid) => { if (r.uid + '_' + r.aid === b.dataset.k) dels.push(deleteDoc(doc(db, 'reports', rid))); }); await Promise.all(dels);
       toast('Segnalazioni ignorate');
     } else if (act === 'adminDrop') {
-      if (!isAdminUser()) return;
+      if (!isOwner()) return;
       await deleteDoc(doc(db, 'slotRequests', id)); toast('Richiesta eliminata');
     } else if (act === 'unkeep') {
       const kk = b.dataset.k || '';
@@ -2657,7 +2677,8 @@ function startData() {
     paidFirst = false; S.paid = n; render();
   }, () => { S.paid = 0; }));
   dataUnsubs.push(onSnapshot(doc(db, 'slotRequests', me), sn => { S.slotReq = sn.exists() ? sn.data() : null; render(); }, () => { S.slotReq = null; }));
-  if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'slotRequests'), sn => { S.reqs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reqs = new Map(); }));
+  if (isOwner()) dataUnsubs.push(onSnapshot(collection(db, 'admins'), sn => { S.admins = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.admins = new Map(); }));
+  if (isOwner()) dataUnsubs.push(onSnapshot(collection(db, 'slotRequests'), sn => { S.reqs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reqs = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'showcase'), sn => { S.showcase = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.showcase = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'boosts'), sn => { S.boosts = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.boosts = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'votes'), sn => { S.votes = new Map(sn.docs.map(d => [d.id, d.data()])); loaded.votes = true; render(); pubVotes(); }, () => { S.votes = new Map(); }));
@@ -2677,12 +2698,16 @@ function startData() {
   dataUnsubs.push(vpWatch('owner', 'vpo', 'vpo'));
   dataUnsubs.push(onSnapshot(query(collection(db, 'votePriv'), where('voter', '==', me)), sn => { S.vpriv = new Map(sn.docs.map(d => [d.id, d.data()])); loaded.vpriv = true; pubVotes(); render(); }, () => { S.vpriv = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'hidden'), sn => { S.hidden = new Set(sn.docs.map(d => d.id)); render(); }, () => { S.hidden = new Set(); }));
-  if (isAdminUser()) dataUnsubs.push(onSnapshot(collection(db, 'reports'), sn => { S.reports = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reports = new Map(); }));
+  /* Segnalazioni: le legge il proprietario subito; un amministratore nominato appena il suo documento in «admins» esiste. */
+  let repOn = false;
+  const repStart = () => { if (repOn) return; repOn = true; dataUnsubs.push(onSnapshot(collection(db, 'reports'), sn => { S.reports = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { S.reports = new Map(); })); };
+  if (isOwner()) repStart();
+  else if (auth.currentUser && auth.currentUser.email) dataUnsubs.push(onSnapshot(doc(db, 'admins', auth.currentUser.email.toLowerCase()), sn => { S.adm = sn.exists(); if (S.adm) repStart(); render(); }, () => { S.adm = false; }));
   dataUnsubs.push(onSnapshot(doc(db, 'refs', me), sn => { S.myRef = sn.exists() ? sn.data() : null; }, () => { S.myRef = null; }));
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.adm = false; S.admins = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');

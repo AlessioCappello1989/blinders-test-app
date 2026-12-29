@@ -169,6 +169,10 @@ const E = {
   'Copia non disponibile': 'Copy not available',
   /* admin */
   'Sblocca con il codice': 'Unlock with code', 'Codice utente': 'User code', 'Sblocca +1 slot': 'Unlock +1 slot',
+  'Amministratori (solo tu)': 'Administrators (only you)', 'Scambi fermi (admin)': 'Stalled swaps (admin)', 'Vetrina: segnalazioni (admin)': 'Showcase: reports (admin)',
+  "Chi nomini può moderare la vetrina e gli scambi fermi. Solo tu gestisci pagamenti e slot e nomini altri amministratori. La persona deve accedere con quell'account Google, con email verificata.": 'Anyone you appoint can moderate the showcase and stalled swaps. Only you manage payments and slots and appoint other administrators. The person must sign in with that Google account, with a verified email.',
+  'Email Google': 'Google email', 'Nomina amministratore': 'Appoint administrator', 'Revoca': 'Revoke', 'Nessun altro amministratore.': 'No other administrators.',
+  "Scrivi un'email valida.": 'Enter a valid email.', 'Questa è già la tua email.': 'This is already your email.', 'Amministratore revocato': 'Administrator revoked',
   'Richieste slot (solo tu)': 'Slot requests (you only)', 'Nessuna richiesta in attesa.': 'No pending requests.', 'Elimina richiesta': 'Delete request', 'non indicato': 'not provided',
   /* account */
   'Account e privacy': 'Account and privacy', "Elimina il mio account": 'Delete my account', 'Cosa succede': 'What happens',
@@ -557,6 +561,8 @@ const P = [
   [/^(\d+) \/ (\d+) app$/, m => `${m[1]} / ${m[2]} apps`],
   [/^(\d+) \/ (\d+) slot$/, m => `${m[1]} / ${m[2]} slots`],
   [/^Extra (\d)$/, m => `Extra ${m[1]}`],
+  [/^Amministratore nominato: (.+)$/, m => `Administrator appointed: ${m[1]}`],
+  [/^Nominato il (.+)$/, m => `Appointed on ${m[1]}`],
   [/^(\d+) in uso$/, m => m[1] + ' in use'],
   [/^\s*(?:·\s*(\d+) liber[oi]\s*)?(?:·\s*(\d+) da sbloccare|·\s*tutti gli slot sono sbloccati)\s*$/, m => (m[1] ? ` · ${m[1]} free` : '') + (m[2] ? ` · ${m[2]} to unlock` : ' · all slots are unlocked')],
   [/^Principale \+ (\d) extra sbloccat[oi](?: · (\d) liber[oi])?(?: · (\d) da sbloccare| · tutti sbloccati)?$/, m => `Main + ${m[1]} extra unlocked` + (m[2] ? ` · ${m[2]} free` : '') + (m[3] ? ` · ${m[3]} to unlock` : ' · all unlocked')],
