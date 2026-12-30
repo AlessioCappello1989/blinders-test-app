@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -951,7 +951,7 @@ function appFields(k, ap, title, bonus) {
     + '<div class="row small muted"><span>' + title + '</span>' + pill + '</div>' + note;
   const s1 = stp(1, sName + sIco + sCat + sWant + sDesc + '<div class="row">' + go(2, 'Avanti', 'primary') + '<button type="button" class="btn ghost" data-act="sheetClose">Annulla</button></div>');
   const s2 = stp(2, sLink + dpl('and', sAcc + sGrp + extBox(k, ap)) + '<div class="row">' + go(3, 'Avanti', 'primary') + go(1, 'Indietro', 'ghost') + '</div>');
-  const s3 = stp(3, dpl('and ios web', pubBox(k, ap)) +'<div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
+  const s3 = stp(3, dpl('and ios web', pubBox(k, ap)) +'<p class="sheeterr" role="alert" hidden><b></b><span class="small sherr-h" hidden>Si trova nella sezione «Il tuo profilo», sopra «Le mie app»: chiudi questa finestra e compilalo.</span></p><div class="row"><button type="submit" class="btn primary">Salva app</button>' + go(2, 'Indietro', 'ghost') + '</div>' + clr + conclude);
   return '<div class="asbg"' + (open ? '' : ' hidden') + ' data-k="' + k + '"><div class="slot assheet' + (k === 'main' ? ' main' : '') + '" role="dialog" aria-label="' + ttl + '">' + hd + s1 + s2 + s3 + '</div></div>';
 }
 /* Caselle degli slot: Principale + 3 extra (in uso / liberi / da sbloccare con le Lune). */
@@ -2578,6 +2578,14 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const t = e.target; if (t && t.classList && t.classList.contains('pubck')) { const w = $('#f-pubf-' + t.id.slice(6)); if (w) w.hidden = !t.checked; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'rwsel') { S.rwSel = t.value; const ap = appsOf(me).find(x => x.id === t.value), st = $('#rwst'), bt = t.parentElement && t.parentElement.querySelector('[data-act="budget"]'); if (st) st.innerHTML = rwStatus(ap); if (bt) bt.dataset.a = t.value; } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
+const toastRaw = m => toast(m);
+/* Errore di compilazione: avviso in basso + riquadro rosso dentro la finestra aperta (con il rimando al profilo se serve). */
+function ferr(msg, prof) {
+  toast(msg);
+  const bx = view.querySelector('.asbg:not([hidden]) .sheeterr'); if (!bx) return;
+  bx.querySelector('b').textContent = msg; const h = bx.querySelector('.sherr-h'); if (h) h.hidden = !prof;
+  bx.hidden = false; try { bx.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { bx.scrollIntoView(); }
+}
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'af') {
@@ -2600,12 +2608,14 @@ document.addEventListener('submit', async e => {
     return;
   }
   if (e.target.id === 'pf') {
+    /* Finché controllo i campi, ogni errore compare anche dentro la finestra «Aggiungi un'app» (il solo avviso in basso si perdeva). */
+    let vld = true; const toast = (m, prof) => vld ? ferr(m, prof) : toastRaw(m);
     const nick = $('#f-nick').value.trim(), email = $('#f-email').value.trim();
-    if (!nick) { toast('Scrivi il nome visibile.'); return; }
-    const country = $('#f-country').value; if (!country) { toast('Scegli il tuo paese.'); return; }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Controlla l\'email.'); return; }
+    if (!nick) { toast('Scrivi il nome visibile.', true); return; }
+    const country = $('#f-country').value; if (!country) { toast('Scegli il tuo paese.', true); return; }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Controlla l\'email.', true); return; }
     const dev = [$('#f-dev-and') && $('#f-dev-and').checked ? 'and' : '', $('#f-dev-ios') && $('#f-dev-ios').checked ? 'ios' : ''].filter(Boolean);
-    if (!dev.length) { toast('Scegli almeno un dispositivo con cui puoi testare.'); return; }
+    if (!dev.length) { toast('Scegli almeno un dispositivo con cui puoi testare.', true); return; }
     const old = S.users.get(me) || {};
     const ks = ['main'].concat(slotsShown(old));
     if (S.sheet && ks.includes(S.sheet.k)) { const nm0 = $('#f-app-' + S.sheet.k); if (nm0 && !nm0.disabled && !nm0.value.trim()) { toast('Scrivi il nome dell\'app.'); return; } }
@@ -2648,7 +2658,7 @@ document.addEventListener('submit', async e => {
       if (pc && pc.checked && !(($('#f-pdesc-' + k) || {}).value || '').trim()) { toast('Per la vetrina scrivi una breve descrizione dell\'app.'); return; }
       if (sv && !PLAY_PAGE.test(sv)) { toast('Questo non è un link del Play Store. Usa quello della tua app, ad esempio https://play.google.com/store/apps/details?id=it.tuonome.app'); return; }
     }
-    busy = true;
+    vld = false; busy = true;
     try {
       const extra = {}, extraLinks = {}, extraGroups = {}; let mainApp = null, mainLink = '', mainGroup = '';
       for (const k of ks) {

@@ -169,6 +169,7 @@ const E = {
   'Copia non disponibile': 'Copy not available',
   /* admin */
   'Sblocca con il codice': 'Unlock with code', 'Codice utente': 'User code', 'Sblocca +1 slot': 'Unlock +1 slot',
+  'Si trova nella sezione «Il tuo profilo», sopra «Le mie app»: chiudi questa finestra e compilalo.': 'It is in the "Your profile" section, above "My apps": close this window and fill it in.',
   'ha inviato lo screenshot: confermalo': 'sent the screenshot: please confirm',
   'ti ha chiesto una prova di utilizzo: invia uno screenshot': 'asked you for proof of use: send a screenshot',
   'non è convinto della prova: invia un nuovo screenshot': 'is not convinced by the proof: send a new screenshot',
