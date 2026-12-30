@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230c';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230d';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1025,7 +1025,7 @@ function profileView(uid, edit) {
   return (!S.users.get(me) ? '<div class="banner">Completa il profilo e pubblica la tua app per poter proporre scambi.</div>' : '')
     + moonCard(u)
     + inviteBox(false)
-    + '<form id="pf" class="pfform" autocomplete="off"><section class="card"><h2>Il tuo profilo</h2>'
+    + '<form id="pf" class="pfform" autocomplete="off" novalidate><section class="card"><h2>Il tuo profilo</h2>'
     + '<label for="f-nick">Nome visibile<input id="f-nick" maxlength="30" value="' + esc(u.nick || '') + '" placeholder="Come ti chiamano gli altri"></label>'
     + '<label for="f-bio">Chi sei<textarea id="f-bio" maxlength="200" placeholder="Una riga su di te">' + esc(u.bio || '') + '</textarea><span class="field-note" id="c-f-bio">' + (u.bio || '').length + '/200</span></label>'
     + '<label for="f-email">Email dell\'account Google per i test<input id="f-email" type="email" inputmode="email" value="' + esc(S.priv.email || '') + '" placeholder="nome@gmail.com"><span class="field-note">Resta privata. Viene condivisa solo dentro uno scambio e solo se condividi anche tu.</span></label>'
@@ -2177,6 +2177,7 @@ document.addEventListener('click', async e => {
     }
     if (act === 'sheetGo') {
       S.noRender = true; /* cambiare passo non deve ridisegnare la pagina: si perderebbero i campi scritti */
+      fixUrls();
       const k = b.dataset.k, n = +b.dataset.s, bg = b.closest('.asbg'); if (!bg) return;
       if (n > 1 && !($('#f-app-' + k).value || '').trim()) { toast('Scrivi il nome dell\'app.'); return; }
       if (n === 3) {
@@ -2579,6 +2580,8 @@ document.addEventListener('change', e => { const t = e.target; if (t && t.classL
 document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.indexOf('f-acc-') === 0) { const w = $('#f-grpw-' + t.id.slice(6)); if (w) w.hidden = t.value !== 'group'; } });
 document.addEventListener('change', e => { const t = e.target; if (t && t.id === 'fc') { S.fc = t.value; const l = $('#list'); if (l) l.innerHTML = exploreItems(); } if (t && t.id === 'rwsel') { S.rwSel = t.value; const ap = appsOf(me).find(x => x.id === t.value), st = $('#rwst'), bt = t.parentElement && t.parentElement.querySelector('[data-act="budget"]'); if (st) st.innerHTML = rwStatus(ap); if (bt) bt.dataset.a = t.value; } if (t && t.id === 'swapapp') changeSwapApp(t.dataset.sid, t.value); if (t && t.classList && t.classList.contains('pick')) S.pick[t.dataset.key] = t.value; });
 const toastRaw = m => toast(m);
+/* Un link rimasto solo «https://» conta come vuoto (il browser lo considera un URL non valido e bloccava il salvataggio in silenzio). */
+function fixUrls() { document.querySelectorAll('#pf input[type="url"]').forEach(i => { if (/^\s*https?:\/\/\s*$/i.test(i.value)) i.value = ''; }); }
 /* Errore di compilazione: avviso in basso + riquadro rosso dentro la finestra aperta (con il rimando al profilo se serve). */
 function ferr(msg, prof) {
   toast(msg);
@@ -2609,6 +2612,7 @@ document.addEventListener('submit', async e => {
   }
   if (e.target.id === 'pf') {
     /* Finché controllo i campi, ogni errore compare anche dentro la finestra «Aggiungi un'app» (il solo avviso in basso si perdeva). */
+    fixUrls();
     let vld = true; const toast = (m, prof) => vld ? ferr(m, prof) : toastRaw(m);
     const nick = $('#f-nick').value.trim(), email = $('#f-email').value.trim();
     if (!nick) { toast('Scrivi il nome visibile.', true); return; }
