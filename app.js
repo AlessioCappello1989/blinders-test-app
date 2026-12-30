@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261229a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -397,6 +397,13 @@ function markSeen(id) {
   try { localStorage.setItem(seenKey(), JSON.stringify(all)); } catch (e) { /* senza memoria locale gli avvisi restano finché non cambia lo stato */ }
   scheduleReadsSave();
 }
+/* Screenshot di installazione dell'altro, caricato ma non ancora confermato da me (lo screenshot sta in una sottoraccolta: lo ascolto per ogni scambio attivo). */
+function proofPend(s) {
+  try {
+    const o = s.a === me ? s.b : s.a, p = S.pr && S.pr.get(s.id);
+    return !!(s.status === 'active' && p && p.img && p.st === 'pending' && Date.now() - (p.at || 0) < PROOF_DAYS * DAY && !(s.conf && s.conf[o]));
+  } catch (e) { return false; }
+}
 function unreadInfo(s) {
   const seen = getSeen()[s.id] || {}; const o = s.a === me ? s.b : s.a; const out = []; const lm = S.lastMsg.get(s.id);
   const nMsg = lm ? lm.list.filter(m => m.from !== me && m.at > (seen.msg || 0)).length : 0;
@@ -407,10 +414,26 @@ function unreadInfo(s) {
   if (s.mail && s.mail[o] && !seen.mail) out.push('Ha condiviso la sua email');
   if (s.fb && s.fb[o] && !seen.fb) out.push('Ha lasciato il feedback');
   if (s.a === me && s.status === 'active' && !seen.acc) out.push('Ha accettato lo scambio');
+  if (proofPend(s)) out.push('Ha inviato lo screenshot'); /* resta finché non confermi o rifiuti: è un'azione che tocca a te */
   return { labels: out, n: out.length + Math.max(0, nMsg - 1) };
 }
 const unreadOf = s => unreadInfo(s).labels;
 function syncWatch() {
+  S.swaps.forEach((s, id) => {
+    const o = s.a === me ? s.b : s.a, pk = 'pr:' + id;
+    if (s.status !== 'active' || !o || msgWatch.has(pk)) return;
+    let first = true;
+    msgWatch.set(pk, onSnapshot(doc(db, 'swaps', id, 'proofs', o), sn => {
+      const pr = S.pr || (S.pr = new Map()), was = pr.get(id), p = sn.exists() ? sn.data() : null;
+      if (p) pr.set(id, p); else pr.delete(id);
+      if (!first && p && p.st === 'pending' && (!was || was.at !== p.at)) {
+        const open = S.route && S.route.t === 'swap' && S.route.id === id;
+        if (!open) toast(nameOf(o) + ' ha inviato lo screenshot: confermalo');
+        sysNotify('Screenshot da confermare', nameOf(o) + ' ha inviato lo screenshot dell\'installazione', id);
+      }
+      first = false; updateBell(); render();
+    }, () => { /* senza permesso non c'è nulla da segnalare */ }));
+  });
   S.swaps.forEach((s, id) => {
     if (s.status !== 'active' || msgWatch.has(id)) return;
     let first = true;
@@ -1166,7 +1189,7 @@ function checkDaily(tries) {
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
 let digestDone = false, digestTimer = 0;
 const digestKey = () => 'ironblind-digest-' + me;
-const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'] };
+const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'], 'Ha inviato lo screenshot': ['📸', 'ha inviato lo screenshot: confermalo'] };
 function digestItems() {
   let shown = []; try { shown = JSON.parse(localStorage.getItem(digestKey()) || '[]'); } catch (e) { shown = []; }
   const items = [], keys = [];
@@ -2714,7 +2737,7 @@ function startData() {
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.adm = false; S.admins = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.adm = false; S.admins = new Map(); S.pr = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');
