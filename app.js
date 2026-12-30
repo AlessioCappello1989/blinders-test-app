@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20261230b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -414,14 +414,51 @@ function unreadInfo(s) {
   if (s.mail && s.mail[o] && !seen.mail) out.push('Ha condiviso la sua email');
   if (s.fb && s.fb[o] && !seen.fb) out.push('Ha lasciato il feedback');
   if (s.a === me && s.status === 'active' && !seen.acc) out.push('Ha accettato lo scambio');
+  const ev = s.status === 'active' && S.ev && S.ev.get(s.id);
+  if (ev) {
+    const k = ev.mine;
+    if (k && k.st === 'asked' && Date.now() < (k.req || 0) + CHECK_HOURS * 3600000) out.push('Ti ha chiesto una prova di utilizzo');
+    if (k && k.st === 'no') out.push('Non è convinto della prova di utilizzo');
+    if (ev.their && ev.their.st === 'sent') out.push('Ha inviato la prova di utilizzo');
+    if (ev.myProof && ev.myProof.st === 'no') out.push('Non trova la tua installazione');
+  }
   if (proofPend(s)) out.push('Ha inviato lo screenshot'); /* resta finché non confermi o rifiuti: è un'azione che tocca a te */
   return { labels: out, n: out.length + Math.max(0, nMsg - 1) };
 }
 const unreadOf = s => unreadInfo(s).labels;
+/* Richieste di prova di utilizzo e screenshot rifiutati: stanno in sottodocumenti, quindi li ascolto per ogni scambio attivo (non solo con lo scambio aperto). */
+function watchEv(id, o) {
+  const evOf = () => { const m = S.ev || (S.ev = new Map()); let e = m.get(id); if (!e) m.set(id, e = {}); return e; };
+  const isOpen = () => !!(S.route && S.route.t === 'swap' && S.route.id === id);
+  const w = (key, ref, fn) => {
+    if (msgWatch.has(key)) return;
+    let first = true;
+    msgWatch.set(key, onSnapshot(ref, sn => {
+      const n = sn.exists() ? sn.data() : null; fn(n, first); first = false; updateBell(); render();
+    }, () => { /* senza permesso non c'è nulla da segnalare */ }));
+  };
+  const say = t => { if (!isOpen()) notify(nameOf(o) + t, id); };
+  w('ck:' + id, doc(db, 'swaps', id, 'checks', me), (n, first) => {
+    const e = evOf(), was = e.mine; e.mine = n;
+    if (first) return;
+    if (n && n.st === 'asked' && !(was && was.req === n.req)) say(' ti ha chiesto una prova di utilizzo: hai 24 ore per inviare uno screenshot');
+    if (n && n.st === 'no' && was && was.st !== 'no') say(' non è convinto della prova di utilizzo: invia un nuovo screenshot');
+  });
+  w('ct:' + id, doc(db, 'swaps', id, 'checks', o), (n, first) => {
+    const e = evOf(), was = e.their; e.their = n;
+    if (!first && n && n.st === 'sent' && !(was && was.st === 'sent' && was.at === n.at)) say(' ha inviato la prova di utilizzo');
+  });
+  w('pm:' + id, doc(db, 'swaps', id, 'proofs', me), (n, first) => {
+    const e = evOf(), was = e.myProof; e.myProof = n;
+    if (!first && n && n.st === 'no' && !(was && was.st === 'no')) say(' non trova la tua installazione: allega un nuovo screenshot');
+  });
+}
 function syncWatch() {
   S.swaps.forEach((s, id) => {
     const o = s.a === me ? s.b : s.a, pk = 'pr:' + id;
-    if (s.status !== 'active' || !o || msgWatch.has(pk)) return;
+    if (s.status !== 'active' || !o) return;
+    watchEv(id, o);
+    if (msgWatch.has(pk)) return;
     let first = true;
     msgWatch.set(pk, onSnapshot(doc(db, 'swaps', id, 'proofs', o), sn => {
       const pr = S.pr || (S.pr = new Map()), was = pr.get(id), p = sn.exists() ? sn.data() : null;
@@ -1189,7 +1226,7 @@ function checkDaily(tries) {
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
 let digestDone = false, digestTimer = 0;
 const digestKey = () => 'ironblind-digest-' + me;
-const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'], 'Ha inviato lo screenshot': ['📸', 'ha inviato lo screenshot: confermalo'] };
+const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'], 'Ha inviato lo screenshot': ['📸', 'ha inviato lo screenshot: confermalo'], 'Ti ha chiesto una prova di utilizzo': ['📷', 'ti ha chiesto una prova di utilizzo: invia uno screenshot'], 'Non è convinto della prova di utilizzo': ['📷', 'non è convinto della prova: invia un nuovo screenshot'], 'Ha inviato la prova di utilizzo': ['📷', 'ha inviato la prova di utilizzo: controllala'], 'Non trova la tua installazione': ['📸', 'non trova la tua installazione: invia un nuovo screenshot'] };
 function digestItems() {
   let shown = []; try { shown = JSON.parse(localStorage.getItem(digestKey()) || '[]'); } catch (e) { shown = []; }
   const items = [], keys = [];
@@ -2737,7 +2774,7 @@ function startData() {
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.adm = false; S.admins = new Map(); S.pr = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.adm = false; S.admins = new Map(); S.pr = new Map(); S.ev = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');
