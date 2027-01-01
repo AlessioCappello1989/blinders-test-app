@@ -178,6 +178,11 @@ const E = {
   'Amministratori (solo tu)': 'Administrators (only you)', 'Scambi fermi (admin)': 'Stalled swaps (admin)', 'Vetrina: segnalazioni (admin)': 'Showcase: reports (admin)',
   "Chi nomini può moderare la vetrina e gli scambi fermi. Solo tu gestisci pagamenti e slot e nomini altri amministratori. La persona deve accedere con quell'account Google, con email verificata.": 'Anyone you appoint can moderate the showcase and stalled swaps. Only you manage payments and slots and appoint other administrators. The person must sign in with that Google account, with a verified email.',
   'Email Google': 'Google email', 'Nomina amministratore': 'Appoint administrator', 'Revoca': 'Revoke', 'Nessun altro amministratore.': 'No other administrators.',
+  'Amministrazione': 'Administration', 'Per chi usa l\'app solo per portare gente fuori, senza testare.': 'For people who use the app only to lead others away, without testing.', '🚫 Blocca ed elimina': '🚫 Block and delete',
+  'Utenti bloccati (solo tu)': 'Blocked users (only you)', 'Per bloccare qualcuno apri il suo profilo e tocca «Blocca ed elimina».': 'To block someone, open their profile and tap "Block and delete".', 'Nessun utente bloccato.': 'No blocked users.', 'Sblocca': 'Unblock',
+  'Bloccare questo utente?': 'Block this user?', 'Blocca ed elimina': 'Block and delete', 'Annulla': 'Cancel', 'Motivo (solo per te, facoltativo)': 'Reason (only for you, optional)',
+  'Utente bloccato ed eliminato': 'User blocked and deleted', 'Utente sbloccato': 'User unblocked', 'Account sospeso': 'Account suspended',
+  'Questo account è stato bloccato da un amministratore e non può più usare IronBlind.': 'This account has been blocked by an administrator and can no longer use IronBlind.',
   "Scrivi un'email valida.": 'Enter a valid email.', 'Questa è già la tua email.': 'This is already your email.', 'Amministratore revocato': 'Administrator revoked',
   'Richieste slot (solo tu)': 'Slot requests (you only)', 'Nessuna richiesta in attesa.': 'No pending requests.', 'Elimina richiesta': 'Delete request', 'non indicato': 'not provided',
   /* account */
@@ -516,6 +521,8 @@ const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 /* Modelli con parti variabili: {} = testo qualsiasi (viene tradotto a sua volta). */
 const ORD = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 const P = [
+  [/^Stai per bloccare (.+)\. Il suo profilo, le sue app in vetrina e i suoi scambi attivi vengono eliminati e non potrà più iscriversi con questo account\.$/, (m) => 'You are about to block ' + m[1] + '. Their profile, showcase apps and active swaps will be deleted and they will not be able to sign up again with this account.'],
+  [/^Bloccato il (.+?)( · .+)?$/, (m) => 'Blocked on ' + m[1] + (m[2] || '')],
   [/^Hai (\d+) voti$/, (m) => 'You have ' + m[1] + ' votes'],
   [/^Non hai abbastanza Lune per pagare questo voto: ne servono (\d+)\.$/, (m) => 'You do not have enough Moons to pay for this vote: you need ' + m[1] + '.'],
   [/^Confermato: (\d+) Lune a (.+)$/, (m) => 'Confirmed: ' + m[1] + ' Moons to ' + m[2]],
