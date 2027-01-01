@@ -181,7 +181,7 @@ const E = {
   'Amministrazione': 'Administration', 'Per chi usa l\'app solo per portare gente fuori, senza testare.': 'For people who use the app only to lead others away, without testing.', '🚫 Blocca ed elimina': '🚫 Block and delete',
   'Utenti bloccati (solo tu)': 'Blocked users (only you)', 'Per bloccare qualcuno apri il suo profilo e tocca «Blocca ed elimina».': 'To block someone, open their profile and tap "Block and delete".', 'Nessun utente bloccato.': 'No blocked users.', 'Sblocca': 'Unblock',
   'Bloccare questo utente?': 'Block this user?', 'Blocca ed elimina': 'Block and delete', 'Annulla': 'Cancel', 'Motivo (solo per te, facoltativo)': 'Reason (only for you, optional)',
-  'Utente bloccato ed eliminato': 'User blocked and deleted', 'Utente sbloccato': 'User unblocked', 'Account sospeso': 'Account suspended',
+  'Utente bloccato ed eliminato': 'User blocked and deleted', 'Utente sbloccato': 'User unblocked', 'Account sospeso': 'Account suspended', 'Non riconosco il link di questa app: ti porto al link di test.': 'I do not recognise this app link: taking you to the test link.', 'Link di test non disponibile.': 'Test link not available.',
   'Questo account è stato bloccato da un amministratore e non può più usare IronBlind.': 'This account has been blocked by an administrator and can no longer use IronBlind.',
   "Scrivi un'email valida.": 'Enter a valid email.', 'Questa è già la tua email.': 'This is already your email.', 'Amministratore revocato': 'Administrator revoked',
   'Richieste slot (solo tu)': 'Slot requests (you only)', 'Nessuna richiesta in attesa.': 'No pending requests.', 'Elimina richiesta': 'Delete request', 'non indicato': 'not provided',

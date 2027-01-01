@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270101a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270101b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -2313,7 +2313,8 @@ document.addEventListener('click', async e => {
     busy = true; b.disabled = true;
     const s = S.swaps.get(id);
     if (act === 'openApp') {
-      const sw = S.swaps.get(id); if (!sw) return; const s0 = Object.assign({ id }, sw), pkg = pkgOf(S.theirLink); if (!pkg) return;
+      const sw = S.swaps.get(id); if (!sw) return; const s0 = Object.assign({ id }, sw), pkg = pkgOf(S.theirLink);
+      if (!pkg) { if (/^https?:\/\//i.test(S.theirLink || '')) { toast('Non riconosco il link di questa app: ti porto al link di test.'); location.href = S.theirLink; } else toast('Link di test non disponibile.'); return; }
       const st = openState(s0), u = S.users.get(me) || {}; let wr = null;
       if (st === 'todo') {
         const opens = {}; Object.keys(u.opens || {}).forEach(k => { if (S.swaps.has(k)) opens[k] = u.opens[k]; });
