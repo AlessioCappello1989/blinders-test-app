@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270101b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270102a';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -152,8 +152,17 @@ function rwTotals() {
   });
   /* Voti in vetrina: chi vota guadagna la ricompensa a conferma avvenuta; il proprietario la paga, e finché non risponde le Lune restano bloccate. */
   S.vp.forEach(p => { const r = vpRw(p); if (!r) return; if (p.st === 'ok') { if (p.voter === me) inn += r; if (p.owner === me) out += r; } else if (p.owner === me && vpLive(p)) { lock += r; lockBy.vote = (lockBy.vote || 0) + r; } });
+  /* Feedback su Play (test chiuso): chi offre le Lune le ha bloccate finché non conferma lo screenshot; a conferma avvenuta passano a chi ha scritto il feedback. */
+  (S.pf || new Map()).forEach(p => {
+    const sw = p && S.swaps.get(p.sid); if (!sw || sw.status === 'declined') return;
+    const r = Math.max(0, Math.min(PF_MAX, Math.floor(+p.rw) || 0)); if (!r) return;
+    if (p.st === 'ok') { if (p.to === me) inn += r; if (p.by === me) out += r; }
+    else if (p.by === me && pfLive(p)) { lock += r; lockBy.pf = (lockBy.pf || 0) + r; }
+  });
   return { inn, out, lock, lockBy };
 }
+const PF_DAYS = 7, PF_MAX = 1000;
+const pfLive = p => !!(p && (p.st === 'ask' || p.st === 'wait' || p.st === 'no') && Date.now() - (p.at || 0) < PF_DAYS * DAY);
 /* ---------- Voti in vetrina: voto da 1 a 10 con prova di installazione confermata dal proprietario ---------- */
 const VOTE_DAYS = 7, VRW_MAX = 1000000;
 const appKey = a => { const t = (a && a.store) || ''; let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
@@ -422,6 +431,11 @@ function unreadInfo(s) {
     if (ev.their && ev.their.st === 'sent') out.push('Ha inviato la prova di utilizzo');
     if (ev.myProof && ev.myProof.st === 'no') out.push('Non trova la tua installazione');
   }
+  if (s.status === 'active' && S.pf) {
+    const pi = S.pf.get(s.id + ':' + o), po = S.pf.get(s.id + ':' + me);
+    if (pi && pi.to === me && (pi.st === 'ask' || pi.st === 'no') && pfLive(pi)) out.push('Ti chiede un feedback su Play');
+    if (po && po.st === 'wait' && pfLive(po)) out.push('Ha inviato il feedback su Play');
+  }
   if (proofPend(s)) out.push('Ha inviato lo screenshot'); /* resta finché non confermi o rifiuti: è un'azione che tocca a te */
   return { labels: out, n: out.length + Math.max(0, nMsg - 1) };
 }
@@ -452,6 +466,16 @@ function watchEv(id, o) {
     const e = evOf(), was = e.myProof; e.myProof = n;
     if (!first && n && n.st === 'no' && !(was && was.st === 'no')) say(' non trova la tua installazione: allega un nuovo screenshot');
   });
+  /* Feedback su Play: una richiesta per direzione (documento con id = chi offre le Lune). */
+  [me, o].forEach(owner => w('pf:' + id + ':' + owner, doc(db, 'swaps', id, 'pfb', owner), (n, first) => {
+    const m = S.pf || (S.pf = new Map()), k = id + ':' + owner, was = m.get(k);
+    if (n) m.set(k, Object.assign({ sid: id }, n)); else m.delete(k);
+    if (first || !n) return;
+    if (n.to === me && n.st === 'ask' && !(was && was.st === 'ask' && was.at === n.at)) say(' ti chiede un feedback su Google Play: ricevi ' + n.rw + ' 🌙');
+    if (n.to === me && n.st === 'no' && was && was.st !== 'no') say(' non trova il tuo feedback su Play: invia un nuovo screenshot');
+    if (n.to === me && n.st === 'ok' && was && was.st !== 'ok') say(' ha confermato il tuo feedback su Play: hai ricevuto ' + n.rw + ' 🌙');
+    if (n.by === me && n.st === 'wait' && !(was && was.st === 'wait' && was.at === n.at)) say(' ha inviato il feedback su Play: controllalo');
+  }));
 }
 function syncWatch() {
   S.swaps.forEach((s, id) => {
@@ -1227,7 +1251,7 @@ function checkDaily(tries) {
 /* ---------- Novità all'apertura: un riepilogo di ciò che è successo ad app chiusa (una volta per apertura) ---------- */
 let digestDone = false, digestTimer = 0;
 const digestKey = () => 'ironblind-digest-' + me;
-const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'], 'Ha inviato lo screenshot': ['📸', 'ha inviato lo screenshot: confermalo'], 'Ti ha chiesto una prova di utilizzo': ['📷', 'ti ha chiesto una prova di utilizzo: invia uno screenshot'], 'Non è convinto della prova di utilizzo': ['📷', 'non è convinto della prova: invia un nuovo screenshot'], 'Ha inviato la prova di utilizzo': ['📷', 'ha inviato la prova di utilizzo: controllala'], 'Non trova la tua installazione': ['📸', 'non trova la tua installazione: invia un nuovo screenshot'] };
+const DG_TXT = { 'Nuovo messaggio': ['💬', 'ti ha scritto'], 'Ha avviato il test': ['▶️', 'ha avviato il test'], 'Ti ha aggiunto ai tester': ['✅', 'ti ha aggiunto ai tester'], 'È entrato nel gruppo': ['👥', 'è entrato nel gruppo'], 'Ha condiviso la sua email': ['✉️', 'ha condiviso la sua email'], 'Ha lasciato il feedback': ['⭐', 'ha lasciato il feedback'], 'Ha accettato lo scambio': ['🤝', 'ha accettato lo scambio'], 'Ha inviato lo screenshot': ['📸', 'ha inviato lo screenshot: confermalo'], 'Ti ha chiesto una prova di utilizzo': ['📷', 'ti ha chiesto una prova di utilizzo: invia uno screenshot'], 'Non è convinto della prova di utilizzo': ['📷', 'non è convinto della prova: invia un nuovo screenshot'], 'Ha inviato la prova di utilizzo': ['📷', 'ha inviato la prova di utilizzo: controllala'], 'Non trova la tua installazione': ['📸', 'non trova la tua installazione: invia un nuovo screenshot'], 'Ti chiede un feedback su Play': ['📝', 'ti chiede un feedback su Play: ricevi delle Lune'], 'Ha inviato il feedback su Play': ['📝', 'ha inviato il feedback su Play: controllalo'] };
 function digestItems() {
   let shown = []; try { shown = JSON.parse(localStorage.getItem(digestKey()) || '[]'); } catch (e) { shown = []; }
   const items = [], keys = [];
@@ -1367,16 +1391,16 @@ function showMilestone(key) {
   const b = bg.querySelector('[data-act="msClose"]'); if (b) b.focus();
 }
 /* I campi per scegliere la foto vivono fuori dalla pagina che si ridisegna: se l'app si aggiorna mentre la galleria è aperta, la scelta non va persa. */
-['proofin', 'usein', 'votein'].forEach(i => { if (document.getElementById(i)) return; const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = i; f.hidden = true; document.body.appendChild(f); });
+['proofin', 'usein', 'votein', 'pfin'].forEach(i => { if (document.getElementById(i)) return; const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = i; f.hidden = true; document.body.appendChild(f); });
 document.addEventListener('change', async e => {
-  const t = e.target; if (!t || (t.id !== 'proofin' && t.id !== 'usein') || !t.files || !t.files[0]) return;
+  const t = e.target; if (!t || (t.id !== 'proofin' && t.id !== 'usein' && t.id !== 'pfin') || !t.files || !t.files[0]) return;
   if (!(S.route && S.route.t === 'swap')) { toast('Foto ricevuta, ma la scheda dello scambio non è aperta: riaprila e riprova.'); t.value = ''; return; }
-  const id = S.route.id, key = t.id === 'usein' ? 'draftU' : 'draft', fl = t.files[0];
+  const id = S.route.id, key = t.id === 'usein' ? 'draftU' : t.id === 'pfin' ? 'draftP' : 'draft', fl = t.files[0];
   try {
     S[key] = { id, img: await compressImage(fl) }; t.value = ''; render(true);
     /* La foto scelta è solo un'anteprima: va inviata con il pulsante sotto. Lo portiamo in vista così non si perde. */
     toast('Screenshot caricato: ora tocca il pulsante per inviarlo.');
-    const bt = document.querySelector(key === 'draftU' ? '[data-act="sendUse"]' : '[data-act="sendProof"],[data-act="startTest"]');
+    const bt = document.querySelector(key === 'draftU' ? '[data-act="sendUse"]' : key === 'draftP' ? '[data-act="sendPf"]' : '[data-act="sendProof"],[data-act="startTest"]');
     if (bt) bt.scrollIntoView({ block: 'center', behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } catch (x) { t.value = ''; toast('Non riesco a leggere la foto (' + (x && x.message === 'big' ? 'troppo grande' : x && x.message === 'img' ? 'formato non supportato' : (x && x.message) || 'errore') + '). Prova con uno screenshot dalla Galleria.'); }
 });
@@ -1891,6 +1915,43 @@ function rwInfo(s, o) {
   const row = (t, n, done) => '<div class="rwrow"><span class="small">🌙 <span>' + t + '</span> <b>+' + n + ' 🌙</b></span><span class="pill ' + (done ? 'ok' : '') + '">' + (done ? 'Pagata' : 'Al completamento') + '</span></div>';
   return (g ? row('Ricompensa per il tuo test:', g, !!(s.fb && s.fb[me])) : '') + (p ? row('Ricompensa che offri a ' + nameOf(o) + ':', p, !!(s.fb && s.fb[o])) : '');
 }
+/* Feedback su Play: chi offre le Lune chiede un commento scritto nel test chiuso di Google Play; chi testa invia lo screenshot, chi offre conferma. */
+function pfBox(s, o) {
+  if (s.status !== 'active') return '';
+  const id = s.id, ide = esc(id), who = esc(nameOf(o));
+  const pm = S.pf && S.pf.get(id + ':' + me), pt = S.pf && S.pf.get(id + ':' + o);
+  const started = !!ms(s.start && s.start[o]);
+  let h = '';
+  /* Io chiedo a lui */
+  if (pm) {
+    const r = Math.max(0, Math.floor(+pm.rw) || 0), live = pfLive(pm);
+    if (pm.st === 'ok') h += '<div class="nt done" role="status"><p class="small">✓ Feedback su Play di ' + who + ' confermato: ' + r + ' 🌙 inviate.</p></div>';
+    else if (live && pm.st === 'wait') h += '<div class="nt act" role="alert"><p class="small"><b>Feedback su Play di ' + who + '</b>: controlla che sia un commento inviato nel test chiuso della tua app. Puoi verificarlo anche in Play Console.</p>' + (pm.img ? '<img class="proof" src="' + pm.img + '" alt="Screenshot del feedback">' : '')
+      + '<div class="row"><button class="btn primary" data-act="pfOk" data-id="' + ide + '">Confermo: invia ' + r + ' 🌙</button><button class="btn ghost" data-act="pfNo" data-id="' + ide + '">Non lo trovo</button></div></div>';
+    else if (live) h += '<div class="nt wait" role="status"><p class="small">' + (pm.st === 'no' ? 'Hai segnalato che non lo trovi: aspetta un nuovo screenshot di ' + who + '.' : 'Richiesta inviata a ' + who + ': ' + r + ' 🌙 bloccate fino alla tua conferma.') + '</p><div><button class="btn ghost" data-act="pfDel" data-id="' + ide + '">Annulla la richiesta</button></div></div>';
+    else h += '<div class="nt act" role="status"><p class="small"><b>Richiesta scaduta.</b> Le ' + r + ' 🌙 sono di nuovo libere.</p></div>';
+  }
+  if (started && !pt && (!pm || (pm.st !== 'ok' && !pfLive(pm)))) {
+    h += '<div class="box mini"><p class="small"><b>Vuoi un feedback su Google Play?</b> Offri Lune a ' + who + ' se invia un commento onesto nel test chiuso della tua app. Le Lune restano bloccate finché non confermi il suo screenshot.</p>'
+      + '<label for="pf-rw">Lune offerte<input id="pf-rw" type="number" min="1" max="' + PF_MAX + '" inputmode="numeric" value="' + ((pm && pm.rw) || 40) + '"></label>'
+      + '<div><button class="btn primary" data-act="pfAsk" data-id="' + ide + '">Invia la richiesta</button></div>'
+      + '<p class="small muted">Il feedback deve essere onesto, positivo o negativo: le Lune non dipendono dal voto.</p></div>';
+  }
+  /* Lui chiede a me */
+  if (pt) {
+    const r = Math.max(0, Math.floor(+pt.rw) || 0), live = pfLive(pt), draft = S.draftP && S.draftP.id === id ? S.draftP.img : null;
+    if (pt.st === 'ok') h += '<div class="nt done" role="status"><p class="small">✓ Feedback su Play confermato da ' + who + ': hai ricevuto ' + r + ' 🌙.</p></div>';
+    else if (!live) h += '<div class="nt act" role="status"><p class="small"><b>La richiesta di ' + who + ' è scaduta.</b></p></div>';
+    else if (pt.st === 'wait') h += '<div class="nt wait" role="status"><p class="small">Screenshot inviato: aspetta che ' + who + ' confermi il feedback. Poi ricevi ' + r + ' 🌙.</p></div>';
+    else h += '<div class="nt act" role="alert"><p class="small"><b>' + who + ' ti offre ' + r + ' 🌙 per un feedback su Google Play.</b></p>'
+      + (pt.st === 'no' ? '<p class="small">Non ha trovato il tuo feedback: controlla di averlo inviato e allega un nuovo screenshot.</p>' : '')
+      + '<ol class="small"><li>Apri la pagina del test su Google Play.</li><li>Scrivi un commento sincero e invialo allo sviluppatore.</li><li>Fai uno screenshot dell\'invio e allegalo qui.</li></ol>'
+      + (draft ? '<img class="proof" src="' + draft + '" alt="Anteprima dello screenshot"><div><button class="btn primary" data-act="sendPf" data-id="' + ide + '">Invia lo screenshot</button></div>' : '')
+      + '<button type="button" class="btn' + (draft ? '' : ' primary') + '" style="text-align:center" data-act="pickFile" data-k="pfin">' + (draft ? '📷 Cambia screenshot' : '📷 Allega screenshot') + '</button>'
+      + '<p class="small muted">Le Lune arrivano quando ' + who + ' conferma. Conta che il commento sia vero, non il voto.</p></div>';
+  }
+  return h ? '<div class="step"><h3>📝 Feedback su Play</h3>' + h + '</div>' : '';
+}
 function swapView(id) {
   const s = S.swaps.get(id) && Object.assign({ id }, S.swaps.get(id));
   const back = '<button class="btn ghost sm back" data-act="back">← Indietro</button>';
@@ -2021,7 +2082,7 @@ function swapView(id) {
       ? '<div class="row"><button class="btn primary" data-act="decline" data-id="' + esc(id) + '">Conferma: chiudi scambio</button><button class="btn ghost" data-act="noClose">Non chiudere</button></div>'
       : '<div><button class="btn ghost" data-act="askClose" data-id="' + esc(id) + '">Chiudi scambio</button></div>') + '</div>';
   const renewCard = renewOk(s) ? '<div class="card"><p class="small">Google chiede altri 14 giorni di test? Rinnova con ' + esc(nameOf(o)) + ': stesse app, senza rifare email e tester.</p><div>' + renewBtn(s, 'primary') + '</div></div>' : '';
-  return h + renewCard +(s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + step3 + chat + '</div>' + closeBox;
+  return h + renewCard +(s.status === 'active' && (waitMail || waitMe) ? '<div class="rdyban" role="status">⏳ ' + esc(nameOf(o)) + (waitMail ? ' aspetta la tua email' : ' aspetta la tua conferma') + '</div>' : '') + '<div class="card">' + step1 + step2 + pfBox(s, o) + step3 + chat + '</div>' + closeBox;
 }
 
 function authErr(x) {
@@ -2100,7 +2161,7 @@ function compressImage(file) {
     im.onerror = () => rej(new Error('img')); im.src = url;
   });
 }
-const dropProofs = (id, a, b) => Promise.all([a, b].flatMap(u => [deleteDoc(doc(db, 'swaps', id, 'proofs', u)).catch(() => {}), deleteDoc(doc(db, 'swaps', id, 'checks', u)).catch(() => {})]));
+const dropProofs = (id, a, b) => Promise.all([a, b].flatMap(u => [deleteDoc(doc(db, 'swaps', id, 'proofs', u)).catch(() => {}), deleteDoc(doc(db, 'swaps', id, 'checks', u)).catch(() => {}), deleteDoc(doc(db, 'swaps', id, 'pfb', u)).catch(() => {})]));
 /* Prova di utilizzo su richiesta: il proprietario la chiede, chi testa ha 24 ore per inviare uno screenshot. */
 const CHECK_HOURS = 24;
 const fmtDT = t => new Date(t).toLocaleString(lang() === 'en' ? 'en-GB' : 'it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -2540,6 +2601,27 @@ document.addEventListener('click', async e => {
       await setDoc(doc(db, 'swaps', id, 'emails', me), { email: S.priv.email, at: Date.now() }); toast('Email condivisa');
       /* segnale sullo scambio: l'altro riceve la notifica «ha condiviso la sua email» (se le regole non sono ancora aggiornate, la condivisione funziona lo stesso) */
       try { await updateDoc(doc(db, 'swaps', id), { ['mail.' + me]: true }); } catch (x) { /* nessuna notifica, l'email è comunque condivisa */ }
+    } else if (act === 'pfAsk') {
+      const o = s.a === me ? s.b : s.a;
+      if (s.status !== 'active' || !ms(s.start && s.start[o])) { toast('Puoi chiederlo quando ' + nameOf(o) + ' ha avviato il test.'); return; }
+      const rw = Math.floor(+(($('#pf-rw') || {}).value));
+      if (!(rw >= 1 && rw <= PF_MAX)) { toast('Scrivi un numero di Lune da 1 a ' + PF_MAX + '.'); return; }
+      if (moonBalance(S.users.get(me)) < rw) { toast('Non hai abbastanza Lune libere per questa ricompensa.'); return; }
+      await deleteDoc(doc(db, 'swaps', id, 'pfb', me)).catch(() => {});
+      await setDoc(doc(db, 'swaps', id, 'pfb', me), { by: me, to: o, rw, at: Date.now(), st: 'ask', img: '' });
+      toast('Richiesta inviata: ' + rw + ' Lune bloccate fino alla tua conferma');
+    } else if (act === 'pfDel') {
+      await deleteDoc(doc(db, 'swaps', id, 'pfb', me)); if (S.pf) S.pf.delete(id + ':' + me); toast('Richiesta annullata: Lune di nuovo libere');
+    } else if (act === 'sendPf') {
+      const o = s.a === me ? s.b : s.a, p = S.pf && S.pf.get(id + ':' + o);
+      if (!p || p.to !== me || (p.st !== 'ask' && p.st !== 'no')) return;
+      if (!(S.draftP && S.draftP.id === id)) { toast('Allega lo screenshot.'); return; }
+      await updateDoc(doc(db, 'swaps', id, 'pfb', o), { st: 'wait', img: S.draftP.img, at: Date.now() }); S.draftP = null; toast('Screenshot inviato: aspetta la conferma');
+    } else if (act === 'pfOk') {
+      const o = s.a === me ? s.b : s.a, p = S.pf && S.pf.get(id + ':' + me);
+      await updateDoc(doc(db, 'swaps', id, 'pfb', me), { st: 'ok', img: '' }); toast('Confermato: ' + ((p && p.rw) || '') + ' Lune inviate a ' + nameOf(o));
+    } else if (act === 'pfNo') {
+      await updateDoc(doc(db, 'swaps', id, 'pfb', me), { st: 'no' }); toast('Segnalato: aspetta un nuovo screenshot');
     } else if (act === 'askUse') {
       const o = s.a === me ? s.b : s.a;
       await deleteDoc(doc(db, 'swaps', id, 'checks', o)).catch(() => {});
@@ -2828,7 +2910,7 @@ function startData() {
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.blockedMe = false; S.blk = new Map(); S.adm = false; S.admins = new Map(); S.pr = new Map(); S.ev = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.blockedMe = false; S.blk = new Map(); S.adm = false; S.admins = new Map(); S.pr = new Map(); S.ev = new Map(); S.pf = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');
