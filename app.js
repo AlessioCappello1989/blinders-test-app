@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270102b';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270102c';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -1195,14 +1195,11 @@ function checkIntro() {
 }
 /* ---------- Novità: finestra mostrata una volta per aggiornamento. Per annunciare una novità cambia id e testi qui sotto. ---------- */
 const NEWS = {
-  id: '20261223a',
+  id: '20270102c',
   items: [
-    '⭐ Voti in vetrina: vota le app da 1 a 10 allegando lo screenshot dell\'installazione. Il proprietario conferma senza vedere il voto, poi compare in vetrina e può offrirti Lune.',
-    '🌐 Anche i siti in vetrina: se il tuo sito o la tua web app è online, spunta «Il sito è già online» nel passo 3 e compare in Recensioni con il pulsante «Apri il sito».',
-    '👥 Inviti senza limite: i primi 3 amici valgono 100 🌙 ciascuno, poi ricevi 10 🌙 per ogni amico in più (conta quando ha avviato il suo primo test).',
-    '🔒 Feedback pubblicati insieme: il feedback che lasci diventa visibile solo quando anche l\'altro lascia il suo (o dopo 7 giorni). Così nessuno è influenzato dall\'altro.',
-    '🔁 Rinnova il test: se Google chiede altri 14 giorni, a scambio concluso premi «Rinnova per altri 14 giorni». Stesse app, senza rifare email e tester.',
-    '✍️ Vetrina e 🚀 In evidenza: descrizione dedicata per la tua app pubblicata e Lune per salire in cima per 7 giorni (in Recensioni).'
+    '🧪 Tester QA: nuova sezione nella barra in basso. È una bacheca di soli contatti: pubblica il tuo profilo se offri test oppure contatta chi li offre. Accordi e pagamenti avvengono fuori da IronBlind.',
+    '⚙️ Impostazioni: ora si aprono dall\'icona in alto, accanto alla campanella.',
+    '📝 Feedback su Play: a test avviato puoi offrire Lune in cambio di un commento onesto scritto nel test chiuso su Google Play. Confermi lo screenshot e le Lune passano al tester.'
   ]
 };
 function checkNews() {
