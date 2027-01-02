@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteDoc, getDocs, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270102a';
+import { setLangGetter, startI18n, applyDom, tr } from './i18n.js?v=20270102b';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -53,6 +53,7 @@ const NAV_ICO = (() => { const w = d => '<svg viewBox="0 0 24 24" width="24" hei
   swaps: w('<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>'),
   reviews: w('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
   profile: w('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'),
+  qa: w('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 14l2 2 4-4"/>'),
   settings: w('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>') }; })();
 const members = s => s.members || [s.a, s.b];
 const isDone = s => !!(s.fb && s.fb[s.a] && s.fb[s.b]);
@@ -1799,6 +1800,7 @@ async function blockUser(uid, why) {
       for (let i = 0; i < act.length; i += 100) { const bt = writeBatch(db); act.slice(i, i + 100).forEach(d => bt.update(doc(db, 'swaps', d.id), { status: 'declined' })); await bt.commit(); }
     }
   });
+  await step(() => deleteDoc(doc(db, 'qa', uid)));
   await step(() => deleteDoc(doc(db, 'userPrivate', uid)));
   await step(() => deleteDoc(doc(db, 'users', uid)));
 }
@@ -1826,12 +1828,109 @@ function staleBox() {
 function reportsBox() {
   const g = new Map(); S.reports.forEach(r => { const k = r.uid + '_' + r.aid; const e = g.get(k) || { uid: r.uid, aid: r.aid, n: 0 }; e.n++; g.set(k, e); });
   if (!g.size && !S.hidden.size) return '';
-  const nm = (uid, aid) => { const a = appOf(uid, aid) || keptOf(uid).find(x => x.id === aid); return (a ? a.name : 'App') + ' · ' + nameOf(uid); };
+  const nm = (uid, aid) => { if (aid === 'qa') return 'Profilo QA · ' + nameOf(uid); const a = appOf(uid, aid) || keptOf(uid).find(x => x.id === aid); return (a ? a.name : 'App') + ' · ' + nameOf(uid); };
   let h = '<section class="card"><h3>Vetrina: segnalazioni (admin)</h3>';
   g.forEach((e, k) => { const a = appOf(e.uid, e.aid); h += '<div class="box"><div class="row between"><b>' + esc(nm(e.uid, e.aid)) + '</b><span class="small muted">' + e.n + (e.n === 1 ? ' segnalazione' : ' segnalazioni') + '</span></div>' + (a && a.store ? '<p class="small" style="overflow-wrap:anywhere"><a href="' + esc(a.store) + '" target="_blank" rel="noopener noreferrer">' + esc(a.store) + '</a></p>' : '') + '<div class="row"><button type="button" class="btn primary sm" data-act="hideApp" data-k="' + esc(k) + '">Togli dalla vetrina</button><button type="button" class="btn ghost sm" data-act="dropReports" data-k="' + esc(k) + '">Ignora</button></div></div>'; });
   if (S.hidden.size) { h += '<p class="small muted">Tolte dalla vetrina</p>'; S.hidden.forEach(k => { const i = k.lastIndexOf('_'); h += '<div class="box"><div class="row between"><b>' + esc(nm(k.slice(0, i), k.slice(i + 1))) + '</b><button type="button" class="btn ghost sm" data-act="unhideApp" data-k="' + esc(k) + '">Rimetti in vetrina</button></div></div>'; }); }
   return h + '</section>';
 }
+/* ---------- Tester QA a pagamento: bacheca di soli contatti. Nessun pagamento, importo o accordo viene salvato. ---------- */
+const QA_SK = { c14: 'Closed test 14 giorni', opt: 'Opt-in giornaliero', bug: 'Log e crash report', ux: 'UX walkthrough', fb: 'Feedback scritto', pwa: 'Test PWA e siti', xb: 'Cross-browser' };
+const QA_PL = { and: 'Android', ios: 'iOS', web: 'Web' };
+const qaf = () => S.qaf || (S.qaf = { v: 'find', q: '', f: 'all', cty: '' });
+const qaSaved = () => (S.qa && S.qa.get(me)) || null;
+const qaVal = k => { const d = S.qaDraft; if (d && k in d) return d[k]; const q = qaSaved(); if (q && k in q) return q[k]; return k === 'plat' || k === 'sk' ? [] : k === 'slots' ? 1 : k === 'ok' ? false : ''; };
+const qaShown = uid => !!(S.qa && S.qa.has(uid) && S.users.has(uid) && !S.hidden.has(uid + '_qa'));
+function qaRep(uid) { let n = 0, sum = 0, done = 0; S.fb.forEach(f => { if (f.to === uid && fbPub(f)) { n++; sum += f.stars || 0; } if (f.from === uid) done++; }); return { n, avg: n ? sum / n : 0, done }; }
+const qaAv = (uid, q) => '<span class="qav">' + (q && typeof q.icon === 'string' && q.icon.length <= ICO_MAX && ICO_RE.test(q.icon) ? '<img alt="" src="' + q.icon + '">' : '<span aria-hidden="true">' + esc((nameOf(uid)[0] || '?').toUpperCase()) + '</span>') + '</span>';
+function qaContact(ct) { ct = String(ct || '').trim(); if (/^https:\/\/\S+\.\S+$/i.test(ct)) return { href: ct, mail: false }; if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct)) return { href: 'mailto:' + ct, mail: true }; return null; }
+function qaCard(uid, q) {
+  const u = S.users.get(uid) || {}, rp = qaRep(uid), c = qaContact(q.ct), own = uid === me;
+  const devs = String(q.dev || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 6);
+  const sl = +q.slots > 0 ? '<span class="qaav ok"><i aria-hidden="true">●</i> <span>' + (q.slots === 1 ? '1 slot libero' : q.slots + ' slot liberi') + '</span></span>' : '<span class="qaav"><span>Non disponibile</span></span>';
+  return '<article class="card qacard"><div class="row" style="gap:10px;flex-wrap:nowrap">' + qaAv(uid, q) + '<div style="min-width:0"><div class="qaname">' + esc(nameOf(uid)) + (own ? ' <span class="pill">Il tuo profilo</span>' : '') + '</div>'
+    + '<div class="small muted qam">' + (u.country ? '<span>' + esc(u.country) + '</span><span aria-hidden="true">·</span>' : '') + (rp.n ? '<span class="qastar">★ ' + rp.avg.toFixed(1) + '</span>' : '<span>Nuovo</span>') + '<span aria-hidden="true">·</span><span>' + rp.done + ' test completati</span></div></div></div>'
+    + '<div class="qatags">' + (q.plat || []).map(k => QA_PL[k] ? '<span class="qat">' + QA_PL[k] + '</span>' : '').join('') + devs.map(d => '<span class="qat">' + esc(d.slice(0, 40)) + '</span>').join('') + (q.sk || []).map(k => QA_SK[k] ? '<span class="qat s">' + QA_SK[k] + '</span>' : '').join('') + '</div>'
+    + '<div class="row between">' + (q.rate ? '<span class="qafee">' + esc(q.rate) + '</span>' : '<span class="qafee"><span>Su accordo</span></span>') + sl + '</div>'
+    + (q.bio ? '<p class="desc">' + esc(q.bio) + '</p>' : '')
+    + (own || !c ? '' : '<a class="btn primary qacta" href="' + esc(c.href) + '"' + (c.mail ? '' : ' target="_blank" rel="noopener noreferrer nofollow"') + '><span>Contatta il tester</span><small>Apre email o contatto esterno</small></a>')
+    + (own ? '' : '<div><button type="button" class="qarep" data-act="qaRep" data-id="' + esc(uid) + '">Segnala</button></div>') + '</article>';
+}
+function qaItems() {
+  const f = qaf(), t = (f.q || '').trim().toLowerCase(), l = [];
+  (S.qa || new Map()).forEach((q, uid) => {
+    if (!qaShown(uid)) return;
+    const u = S.users.get(uid) || {};
+    if ((f.f === 'and' || f.f === 'ios' || f.f === 'web') && (q.plat || []).indexOf(f.f) < 0) return;
+    if (f.f === 'd14' && (q.sk || []).indexOf('c14') < 0) return;
+    if (f.f === 'cty' && u.country !== f.cty) return;
+    if (t) {
+      const hay = [nameOf(uid), u.country || '', q.dev || '', q.rate || ''].concat((q.sk || []).map(k => QA_SK[k] + ' ' + tr(QA_SK[k])), (q.plat || []).map(k => QA_PL[k])).join(' ').toLowerCase();
+      if (hay.indexOf(t) < 0) return;
+    }
+    l.push([uid, q]);
+  });
+  l.sort((a, b) => ((+b[1].slots > 0) - (+a[1].slots > 0)) || (qaRep(b[0]).done - qaRep(a[0]).done) || ((b[1].at || 0) - (a[1].at || 0)));
+  return l.length ? l.map(x => qaCard(x[0], x[1])).join('') : '<div class="empty"><p class="muted">Nessun tester trovato.</p></div>';
+}
+function qaForm() {
+  const chk = (id, key, v, label) => '<label class="check" for="' + id + '"><input type="checkbox" id="' + id + '" data-qa="' + key + '" data-v="' + v + '"' + (qaVal(key).indexOf(v) > -1 ? ' checked' : '') + '><span>' + label + '</span></label>';
+  const saved = qaSaved(), ic = qaVal('icon');
+  return '<form id="qf" class="card qaform" autocomplete="off" novalidate><h3>Il tuo profilo QA</h3>'
+    + (S.users.get(me) ? '' : '<div class="banner">Completa prima il tuo profilo nella sezione Profilo.</div>')
+    + '<div class="lab-ic"><span class="lab-t">Immagine (facoltativa)</span><div class="icrow"><span id="qa-pv">' + qaAv(me, { icon: ic }) + '</span><div class="icbtns"><label class="btn ghost sm" for="qa-ico">Scegli immagine</label><button type="button" class="btn ghost sm" id="qa-rm" data-act="qaIcoRm"' + (ic ? '' : ' hidden') + '>Rimuovi</button></div></div><input type="file" id="qa-ico" class="ico-in" accept="image/png,image/jpeg,image/webp"><span class="field-note">Se non la metti compare la lettera del tuo nome.</span></div>'
+    + '<fieldset class="devs"><legend class="lab-t">Piattaforme</legend>' + Object.keys(QA_PL).map(k => chk('qa-p-' + k, 'plat', k, QA_PL[k])).join('') + '</fieldset>'
+    + '<label for="qa-dev">Dispositivi posseduti<input id="qa-dev" data-qa="dev" maxlength="120" value="' + esc(qaVal('dev')) + '" placeholder="Pixel 8 (Android 15), iPhone 15 Pro"><span class="field-note">Separali con la virgola.</span></label>'
+    + '<fieldset class="devs"><legend class="lab-t">Tipi di test offerti</legend>' + Object.keys(QA_SK).map(k => chk('qa-s-' + k, 'sk', k, QA_SK[k])).join('') + '</fieldset>'
+    + '<label for="qa-bio">Breve bio<input id="qa-bio" data-qa="bio" maxlength="120" value="' + esc(qaVal('bio')) + '" placeholder="Una riga su come lavori"></label>'
+    + '<label for="qa-slots">Slot liberi<input id="qa-slots" data-qa="slots" type="number" inputmode="numeric" min="0" max="20" value="' + esc(String(qaVal('slots'))) + '"></label>'
+    + '<label for="qa-rate">Tariffa indicativa (facoltativa, testo libero)<input id="qa-rate" data-qa="rate" maxlength="60" value="' + esc(qaVal('rate')) + '" placeholder="~€15 / test, su accordo"><span class="field-note">Solo un\'indicazione: IronBlind non gestisce pagamenti e non registra accordi.</span></label>'
+    + '<label for="qa-ct">Email o link di contatto esterno<input id="qa-ct" data-qa="ct" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(qaVal('ct')) + '" placeholder="nome@esempio.it oppure https://…"><span class="field-note">Lo vedranno solo gli utenti registrati, e solo tu decidi quale contatto pubblicare.</span></label>'
+    + '<label class="check qadec" for="qa-ok"><input type="checkbox" id="qa-ok" data-qa="ok"' + (qaVal('ok') ? ' checked' : '') + '><span>Dichiaro di offrire solo servizi tecnici di QA/test/bug report e nessuna recensione o valutazione a 5 stelle sugli store. Sono consapevole che IronBlind è solo una bacheca e non gestisce pagamenti.</span></label>'
+    + '<div><button class="btn primary" type="submit" id="qa-pub"' + (qaVal('ok') ? '' : ' disabled') + '>' + (saved ? 'Aggiorna il profilo' : 'Pubblica il profilo') + '</button></div>'
+    + (saved ? '<div><button type="button" class="btn ghost" data-act="qaDel">Elimina il mio profilo QA</button></div>' : '') + '</form>';
+}
+function qaView() {
+  const f = qaf(), cs = []; (S.qa || new Map()).forEach((q, uid) => { const c = (S.users.get(uid) || {}).country; if (qaShown(uid) && c && cs.indexOf(c) < 0) cs.push(c); });
+  const chip = (v, label) => '<button type="button" data-act="qaChip" data-v="' + v + '" aria-pressed="' + (f.f === v) + '">' + label + '</button>';
+  return '<section class="qahead"><h2>Tester QA a pagamento</h2><p class="small muted">Bacheca di contatti: trova chi offre test, log e bug report.</p></section>'
+    + '<div class="qaban" role="note"><b>Bacheca di soli contatti:</b> IronBlind ospita solo i profili. Accordi, test e trattative avvengono direttamente e all\'esterno tra te e il tester. Solo QA e test: nessun incentivo a recensioni sugli store.</div>'
+    + '<div class="qapills" role="tablist"><button type="button" role="tab" aria-selected="' + (f.v === 'find') + '" data-act="qaTab" data-v="find">Trova tester</button><button type="button" role="tab" aria-selected="' + (f.v === 'add') + '" data-act="qaTab" data-v="add">Aggiungi il mio profilo QA</button></div>'
+    + (f.v === 'add' ? qaForm()
+      : '<input id="qa-q" class="qasrch" type="search" autocomplete="off" value="' + esc(f.q) + '" placeholder="Cerca dispositivo, paese o competenza…" aria-label="Cerca dispositivo, paese o competenza">'
+        + '<div class="qachips">' + chip('all', 'Tutti') + chip('and', 'Android') + chip('ios', 'iOS') + chip('web', 'Web') + '<button type="button" data-act="qaCty" aria-pressed="' + (f.f === 'cty') + '">' + (f.cty ? esc(f.cty) : 'Paese') + '</button>' + chip('d14', 'Test 14 giorni') + '</div>'
+        + '<div id="qa-list" class="stack">' + qaItems() + '</div>');
+}
+function qaInput(e) {
+  const t = e.target; if (!t || !t.id) return;
+  if (t.id === 'qa-q') { qaf().q = t.value; const l = $('#qa-list'); if (l) l.innerHTML = qaItems(); return; }
+  const k = t.dataset && t.dataset.qa; if (!k) return;
+  const d = S.qaDraft || (S.qaDraft = {});
+  if (k === 'plat' || k === 'sk') { const cur = qaVal(k).slice(), v = t.dataset.v, i = cur.indexOf(v); if (t.checked && i < 0) cur.push(v); if (!t.checked && i > -1) cur.splice(i, 1); d[k] = cur; }
+  else if (k === 'ok') { d.ok = t.checked; const b = $('#qa-pub'); if (b) b.disabled = !t.checked; }
+  else d[k] = t.value;
+}
+document.addEventListener('input', qaInput);
+document.addEventListener('change', qaInput);
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t || t.id !== 'qa-ico') return; const f = t.files && t.files[0]; if (!f) return;
+  try { const d = await icoPrepare(f); (S.qaDraft || (S.qaDraft = {})).icon = d; const pv = $('#qa-pv'); if (pv) pv.innerHTML = qaAv(me, { icon: d }); const rm = $('#qa-rm'); if (rm) rm.hidden = false; }
+  catch (er) { toast(er && er.message === 'type' ? 'Usa un\'immagine PNG, JPG o WebP.' : 'Non riesco a usare questa immagine: provane un\'altra.'); }
+  t.value = '';
+});
+document.addEventListener('submit', async e => {
+  if (!e.target || e.target.id !== 'qf') return; e.preventDefault();
+  if (busy || !me) return;
+  if (!S.users.get(me)) { toast('Completa prima il tuo profilo nella sezione Profilo.'); return; }
+  const plat = qaVal('plat'), ct = String(qaVal('ct')).trim();
+  if (!plat.length) { toast('Scegli almeno una piattaforma.'); return; }
+  if (!qaContact(ct)) { toast('Scrivi un\'email valida o un link che inizia con https://'); return; }
+  if (!qaVal('ok')) { toast('Conferma la dichiarazione per pubblicare.'); return; }
+  const d = { uid: me, plat, dev: String(qaVal('dev')).trim().slice(0, 120), sk: qaVal('sk'), bio: String(qaVal('bio')).trim().slice(0, 120), slots: Math.max(0, Math.min(20, Math.floor(+qaVal('slots')) || 0)), rate: String(qaVal('rate')).trim().slice(0, 60), ct: ct.slice(0, 120), ok: true, at: Date.now() };
+  const ic = qaVal('icon'); if (ic && ICO_RE.test(ic) && ic.length <= ICO_MAX) d.icon = ic;
+  busy = true;
+  try { await setDoc(doc(db, 'qa', me), d); S.qaDraft = null; qaf().v = 'find'; toast('Profilo pubblicato'); } catch (er) { toastErr(er); } finally { busy = false; render(true); }
+});
 const SUPPORT = 'Blinders.NL8993@gmail.com';
 function deleteBox() {
   const user = auth && auth.currentUser;
@@ -1858,6 +1957,7 @@ async function deleteAccount() {
     // 1. Conferma di nuovo chi sei, richiesto da Firebase per eliminare un account.
     if (hasPw) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw));
     else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+    await deleteDoc(doc(db, 'qa', me)).catch(() => {}); /* profilo QA a pagamento, se c'è */
     // 2. Chiude gli scambi aperti e toglie i tuoi dati dagli scambi.
     const swaps = []; S.swaps.forEach((sw, sid) => swaps.push([sid, sw]));
     for (const [sid, sw] of swaps) {
@@ -2108,7 +2208,7 @@ const loginForm = '<div class="stack" style="width:100%"><img class="logo-big" s
   + '<label for="a-pass">Password<input id="a-pass" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Almeno 6 caratteri"></label>'
   + '<div class="row"><button class="btn primary" type="submit" data-mode="signin">Accedi</button><button class="btn" type="submit" data-mode="signup">Registrati</button></div>'
   + '<div><button class="btn ghost sm" type="button" data-act="reset">Password dimenticata</button></div></form></div>';
-function gate(t, p, extra) { view.innerHTML = '<div class="empty login"><h3>' + t + '</h3><p class="muted">' + p + '</p>' + (extra || '') + '</div>'; $('#nav').hidden = true; $('#out').hidden = !me; }
+function gate(t, p, extra) { view.innerHTML = '<div class="empty login"><h3>' + t + '</h3><p class="muted">' + p + '</p>' + (extra || '') + '</div>'; $('#nav').hidden = true; $('#out').hidden = !me; const gr = $('#gear'); if (gr) gr.hidden = true; }
 
 /* ---------- Render ---------- */
 function render(force) {
@@ -2124,8 +2224,9 @@ function render(force) {
   if (!pingOn) { pingOn = true; setInterval(() => { if (me && !document.hidden) syncMoons(); }, 10 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (me && !document.hidden) syncMoons(); }); }
   const rec = mine().filter(s => (s.status === 'proposed' && s.b === me) || (s.status !== 'declined' && unreadOf(s).length)).length;
   document.title = (rec ? '(' + rec + ') ' : '') + 'IronBlind Test App'; updateBell();
-  $('#navin').innerHTML = [['explore', 'Esplora'], ['swaps', 'Scambi'], ['reviews', 'Recensioni'], ['profile', 'Profilo'], ['settings', 'Impostazioni']].map(t => '<button class="navb' + (S.tab === t[0] && !S.route ? ' on' : '') + '" data-act="tab" data-tab="' + t[0] + '"><span class="ni" aria-hidden="true">' + NAV_ICO[t[0]] + (t[0] === 'swaps' && rec ? '<span class="dot">' + rec + '</span>' : '') + '</span><span class="nl">' + t[1] + '</span></button>').join('');
+  $('#navin').innerHTML = [['explore', 'Esplora'], ['swaps', 'Scambi'], ['reviews', 'Recensioni'], ['qa', 'Tester QA'], ['profile', 'Profilo']].map(t => '<button class="navb' + (S.tab === t[0] && !S.route ? ' on' : '') + '" data-act="tab" data-tab="' + t[0] + '"><span class="ni" aria-hidden="true">' + NAV_ICO[t[0]] + (t[0] === 'swaps' && rec ? '<span class="dot">' + rec + '</span>' : '') + '</span><span class="nl">' + t[1] + '</span></button>').join('');
   $('#nav').hidden = false; $('#out').hidden = true;
+  const gr = $('#gear'); if (gr) { gr.hidden = false; gr.classList.toggle('on', S.tab === 'settings' && !S.route); }
   let h = '';
   if (S.route && S.route.t === 'vbudget') h += vbudgetView(S.route.aid);
   else if (S.route && S.route.t === 'budget') h += budgetView(S.route.aid);
@@ -2135,6 +2236,7 @@ function render(force) {
   else if (S.tab === 'swaps') h += voteInbox() + swapsView();
   else if (S.tab === 'reviews') h += voteInbox() + reviewsView();
   else if (S.tab === 'settings') h += settingsView();
+  else if (S.tab === 'qa') h += qaView();
   else h += profileView(me, true);
   view.innerHTML = h + voteSheet();
   syncSubs(); drawMsgs();
@@ -2348,6 +2450,15 @@ document.addEventListener('click', async e => {
     }
     if (act === 'tab') { S.tab = b.dataset.tab; S.route = null; render(true); window.scrollTo(0, 0); return; }
     if (act === 'user') { S.route = { t: 'user', id }; render(true); window.scrollTo(0, 0); return; }
+    if (act === 'qaTab') { qaf().v = b.dataset.v === 'add' ? 'add' : 'find'; render(true); window.scrollTo(0, 0); return; }
+    if (act === 'qaChip') { const f = qaf(); f.f = b.dataset.v || 'all'; f.cty = ''; render(true); return; }
+    if (act === 'qaCty') {
+      const f = qaf(), cs = ['']; (S.qa || new Map()).forEach((q, uid) => { const c = (S.users.get(uid) || {}).country; if (qaShown(uid) && c && cs.indexOf(c) < 0) cs.push(c); });
+      f.cty = cs[(Math.max(0, cs.indexOf(f.cty)) + 1) % cs.length]; f.f = f.cty ? 'cty' : 'all'; render(true); return;
+    }
+    if (act === 'qaIcoRm') { (S.qaDraft || (S.qaDraft = {})).icon = ''; const pv = $('#qa-pv'); if (pv) pv.innerHTML = qaAv(me, { icon: '' }); b.hidden = true; return; }
+    if (act === 'qaRep') { const tid = b.dataset.id; if (!tid || tid === me) return; try { await setDoc(doc(db, 'reports', me + '_' + tid + '_qa'), { uid: tid, aid: 'qa', by: me, at: Date.now() }); toast('Segnalazione inviata. Grazie!'); } catch (er) { toastErr(er); } return; }
+    if (act === 'qaDel') { try { await deleteDoc(doc(db, 'qa', me)); S.qaDraft = null; toast('Profilo QA eliminato'); render(true); } catch (er) { toastErr(er); } return; }
     if (act === 'icoRm') { const k = b.dataset.k; S.ico = S.ico || {}; S.ico[k] = ''; const nm = $('#f-app-' + k), pv = $('#ico-pv-' + k); if (pv) pv.innerHTML = appIc({ name: nm ? nm.value : '', icon: '' }, 'lg'); b.hidden = true; const n = $('#ico-n-' + k); if (n) n.textContent = 'Icona tolta. Premi «Salva profilo» per applicare.'; return; }
     if (act === 'bellToggle') { if ($('#bellpn')) closeBell(); else openBell(); return; }
     if (act === 'bellAll') { mine().forEach(s => { if (s.status !== 'declined' && s.status !== 'proposed' && unreadOf(s).length) markSeen(s.id); }); bellDismiss(mine().filter(s => s.status === 'proposed' && s.b === me).map(s => s.id)); updateBell(); render(true); return; }
@@ -2900,6 +3011,7 @@ function startData() {
   dataUnsubs.push(vpWatch('voter', 'vpv', 'vpv'));
   dataUnsubs.push(vpWatch('owner', 'vpo', 'vpo'));
   dataUnsubs.push(onSnapshot(query(collection(db, 'votePriv'), where('voter', '==', me)), sn => { S.vpriv = new Map(sn.docs.map(d => [d.id, d.data()])); loaded.vpriv = true; pubVotes(); render(); }, () => { S.vpriv = new Map(); }));
+  dataUnsubs.push(onSnapshot(collection(db, 'qa'), sn => { S.qa = new Map(sn.docs.map(d => [d.id, d.data()])); render(); }, () => { S.qa = new Map(); }));
   dataUnsubs.push(onSnapshot(collection(db, 'hidden'), sn => { S.hidden = new Set(sn.docs.map(d => d.id)); render(); }, () => { S.hidden = new Set(); }));
   /* Segnalazioni: le legge il proprietario subito; un amministratore nominato appena il suo documento in «admins» esiste. */
   let repOn = false;
@@ -2910,7 +3022,7 @@ function startData() {
   dataUnsubs.push(onSnapshot(query(collection(db, 'refs'), where('by', '==', me)), sn => { S.refs = new Map(sn.docs.map(d => [d.id, read(d)])); render(); }, () => { /* senza inviti non c'è nulla da mostrare */ }));
   dataUnsubs.push(onSnapshot(doc(db, 'userPrivate', me), sn => { S.priv = sn.exists() ? sn.data() : { email: '' }; loaded.priv = true; render(); }, toastErr));
 }
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.blockedMe = false; S.blk = new Map(); S.adm = false; S.admins = new Map(); S.pr = new Map(); S.ev = new Map(); S.pf = new Map(); S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; S.blockedMe = false; S.blk = new Map(); S.adm = false; S.admins = new Map(); S.pr = new Map(); S.ev = new Map(); S.pf = new Map(); S.qa = new Map(); S.qaDraft = null; S.votes = new Map(); S.vrw = new Map(); S.vpv = new Map(); S.vpo = new Map(); S.vp = new Map(); S.vpriv = new Map(); S.vote = null; votePub.clear(); S.hidden = new Set(); S.showcase = new Map(); S.reports = new Map(); msgWatch.forEach(u => u()); msgWatch.clear(); msgFirst.clear(); digestDone = false; S.lastMsg = new Map(); stopSubs(); S.users = new Map(); S.swaps = new Map(); S.fb = new Map(); S.priv = { email: '' }; S.refs = new Map(); S.myRef = undefined; S.paid = 0; S.slotReq = undefined; S.reqs = new Map(); closeSlot(); Object.keys(loaded).forEach(k => { loaded[k] = false; }); firstRoute = false; S.route = null; S.tab = 'explore'; S.delOpen = false; }
 
 if (!firebaseConfig.apiKey || /INCOLLA/.test(firebaseConfig.apiKey)) {
   gate('Manca la configurazione di Firebase', 'Apri il file firebase-config.js e incolla i valori del tuo progetto Firebase. I passaggi sono nel README.');
